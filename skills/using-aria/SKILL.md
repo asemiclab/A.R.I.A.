@@ -28,7 +28,10 @@ Then announce "Using [skill] to [purpose]" and follow the skill exactly. If it h
 At the start of a fresh session in a Git project with `docs/aria/memory/`, run
 `node "<installed using-aria>/scripts/memory.mjs" context` from its Git root.
 Read the relevant active decisions and unfinished tasks before proposing changes.
-For a task you are resuming, run `resume <id>` to verify its files first.
+For a task you are resuming, run `resume <id>` to verify its files and topic
+decisions first. On `stale`, explain `changed` and `changedDecisions`. If
+`checkpoint` is null, revalidate the work under current decisions before
+proceeding. Never close a task on stale evidence.
 
 When a requirement changes, compare its meaning with those decisions. Use
 `check` with the existing topic and key for each proposed value. If wording

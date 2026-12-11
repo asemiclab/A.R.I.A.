@@ -80,16 +80,23 @@ export function tasks(events, topic) {
 
 export function resume(root, events, id) {
   validateId(id);
-  const history = events.filter(event => event.kind === 'task' && event.id === id);
-  const latest = history.at(-1);
+  const latest = events.findLast(event => event.kind === 'task' && event.id === id);
   ensure(latest, 'Unknown task: ' + id);
   const project = realpathSync.native(root);
   const hashes = new Map();
+  const revisions = new Map();
   let changed;
   let checkpoint = null;
-  for (let i = history.length - 1; i >= 0; i--) {
-    const event = history[i];
-    if (event.action !== 'checkpoint') continue;
+  // Journal order binds each checkpoint to the decisions in force when confirmed.
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = events[i];
+    if (event.kind === 'decision' && event.topic === latest.topic && !revisions.has(event.id)) {
+      const { id, revision, state } = event;
+      revisions.set(id, { id, revision, state });
+    }
+    if (event.kind !== 'task' || event.id !== id || event.action !== 'checkpoint') continue;
+    // Still report file mismatches on the latest stage even if its decisions changed.
+    if (revisions.size && changed) break;
     const mismatches = [];
     for (const file of event.files) {
       if (!hashes.has(file.path)) {
@@ -103,13 +110,16 @@ export function resume(root, events, id) {
       if (hashes.get(file.path) !== file.sha256) mismatches.push(file.path);
     }
     changed ??= mismatches;
+    if (revisions.size) break;
     if (!mismatches.length) {
       checkpoint = event;
       break;
     }
+    // Older decisions predate this task and cannot invalidate any of its stages.
+    if (event.revision === 1) break;
   }
-  const status = latest.action === 'done' ? 'done' : changed.length ? 'stale' : 'ready';
-  return { status, checkpoint, changed, latestRevision: latest.revision };
+  const status = latest.action === 'done' ? 'done' : checkpoint === latest ? 'ready' : 'stale';
+  return { status, checkpoint, changed, changedDecisions: [...revisions.values()], latestRevision: latest.revision };
 }
 
 // The caller commits the returned event against the same journal snapshot.
@@ -126,7 +136,8 @@ export function changeTask(root, events, action, input) {
   const revision = previous + 1;
   if (action === 'done') {
     const result = resume(root, events, id);
-    ensure(result.status === 'ready', 'Stale task evidence: ' + result.changed.join(', '));
+    const decisions = result.changedDecisions.map(d => d.id + '@' + d.revision);
+    ensure(result.status === 'ready', 'Stale task evidence: ' + [...result.changed, ...decisions].join(', '));
     return { ...current, action, revision, confirmation };
   }
   const topic = input.topic;

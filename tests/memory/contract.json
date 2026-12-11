@@ -46,7 +46,7 @@
     },
     {
       "id": "ARIA-16",
-      "expected": "Resuming work uses the latest confirmed checkpoint whose declared evidence still matches and identifies changed files.",
+      "expected": "Resume and context use the latest checkpoint with matching files confirmed under current topic decisions. Identify changed files and decision revisions, and block completion from stale evidence.",
       "files": [
         "skills/using-aria/scripts/memory.mjs",
         "skills/using-aria/scripts/memory-store.mjs",

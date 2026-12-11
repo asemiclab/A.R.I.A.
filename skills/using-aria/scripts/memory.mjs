@@ -13,8 +13,8 @@ const help = `A.R.I.A. 2.2.0 — память проекта
   approve | replace | revoke        Решение по JSON из stdin
   check                             Сверить требование из stdin с решениями
   checkpoint | done                 Записать подтверждённый этап по JSON из stdin
-  resume <id>                       Сверить файлы и найти последний подтверждённый этап
-Вывод JSON. Код 0 — успех, 2 — конфликт или устаревшие файлы, 1 — ошибка.`;
+  resume <id>                       Сверить файлы и решения по теме задачи
+Вывод JSON. Код 0 — успех, 2 — конфликт или устаревший этап, 1 — ошибка.`;
 
 function gitRoot() {
   const env = {...process.env};
@@ -59,8 +59,8 @@ async function main(args) {
   switch (action) {
     case 'context': {
       const unfinished = tasks(events,subject).map(({id,topic}) => {
-        const {status,checkpoint,changed,latestRevision} = resume(root,events,id);
-        return {id,topic,status,latestRevision,changed,
+        const {status,checkpoint,changed,changedDecisions,latestRevision} = resume(root,events,id);
+        return {id,topic,status,latestRevision,changed,changedDecisions,
           revision:checkpoint?.revision ?? null, stage:checkpoint?.stage ?? null,
           next:checkpoint?.next ?? null, confirmation:checkpoint?.confirmation ?? null};
       });

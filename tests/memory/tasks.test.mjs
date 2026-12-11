@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { changeTask, resume, tasks } from '../../skills/using-aria/scripts/tasks.mjs';
+import { changeDecision } from '../../skills/using-aria/scripts/decisions.mjs';
 
 function project(t) {
   const root = mkdtempSync(join(tmpdir(), 'aria-task-'));
@@ -64,6 +65,34 @@ test('stale newest checkpoint falls back, missing files block completion, restor
   assert.equal(closed.status, 'done');
   assert.equal(closed.checkpoint, null);
   assert.deepEqual(closed.changed, ['second.txt']);
+});
+
+test('decision changes invalidate only checkpoints for the same topic, including older fallback stages', t => {
+  const root = project(t);
+  const events = [checkpoint(root, [])];
+  const rule = {id:'D1', topic:'storage', key:'engine', value:'SQLite', reason:'Offline', approval:'Owner 1'};
+  events.push(changeDecision(events, 'approve', {...rule, id:'D2', topic:'other'}));
+  assert.equal(resume(root, events, 'T1').status, 'ready');
+  events.push(changeDecision(events, 'approve', rule));
+  assert.equal(resume(root, events, 'T1').status, 'stale');
+  events.push(checkpoint(root, events, {expectedRevision:1}));
+  events.push(changeDecision(events, 'replace', {
+    id:'D1', expectedRevision:1, value:'Postgres', reason:'Shared', approval:'Owner 2',
+  }));
+  const state = resume(root, events, 'T1');
+  assert.equal(state.status, 'stale');
+  assert.equal(state.checkpoint, null);
+  assert.deepEqual(state.changedDecisions, [{id:'D1',revision:2,state:'active'}]);
+  assert.throws(() => changeTask(root, events, 'done', {
+    id:'T1', expectedRevision:2, confirmation:'owner',
+  }), /D1/);
+  events.push(checkpoint(root, events, {expectedRevision:2, files:['second.txt']}));
+  assert.equal(resume(root, events, 'T1').status, 'ready');
+  unlinkSync(join(root, 'second.txt'));
+  const fallback = resume(root, events, 'T1');
+  assert.deepEqual(fallback.changed, ['second.txt']);
+  assert.equal(fallback.checkpoint, null);
+  assert.deepEqual(fallback.changedDecisions, [{id:'D1',revision:2,state:'active'}]);
 });
 
 test('unfinished task selection replays only the requested topic and omits completed tasks', t => {

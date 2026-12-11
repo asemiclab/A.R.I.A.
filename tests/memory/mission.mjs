@@ -61,6 +61,7 @@ try {
   const stale = invoke(2,'resume','T1');
   assert.equal(stale.status,'stale');
   assert.ok(stale.changed.includes('unit.txt'));
+  assert.deepEqual(stale.changedDecisions,[]);
   assert.equal(stale.checkpoint.stage,'spec');
   const restored = invoke(0,'context','storage').tasks[0];
   assert.deepEqual([restored.status,restored.revision,restored.stage,restored.next,restored.changed],
@@ -68,6 +69,7 @@ try {
   rmSync(join(root,'spec.txt'));
   const invalid = invoke(2,'resume','T1');
   assert.equal(invalid.checkpoint,null);
+  assert.deepEqual(invalid.changedDecisions,[]);
   const noEvidence = invoke(0,'context','storage').tasks[0];
   assert.deepEqual([noEvidence.status,noEvidence.stage,noEvidence.next],['stale',null,null]);
   invoke(1,'done',{id:'T1',expectedRevision:2,confirmation:'Obsolete run'});
@@ -79,7 +81,23 @@ try {
   assert.deepEqual(invoke(0,'context','storage').tasks,[]);
   measured('resume',[ready.checkpoint.stage,stale.checkpoint.stage,invalid.checkpoint?.stage ?? 'none',finished.status].join('>'));
 
+  const second = {...task,id:'T2'};
+  invoke(0,'checkpoint',second);
+  invoke(0,'approve',{...first,id:'D2',topic:'frontend'});
+  assert.equal(invoke(0,'resume','T2').status,'ready');
   invoke(0,'revoke',{id:'D1',expectedRevision:2,reason:'Retired',approval:'Owner, decision 44'});
+  const outdated = invoke(2,'resume','T2');
+  assert.equal(outdated.status,'stale');
+  assert.equal(outdated.checkpoint,null);
+  assert.deepEqual(outdated.changed,[]);
+  assert.deepEqual(outdated.changedDecisions,[{id:'D1',revision:3,state:'revoked'}]);
+  const reopened = invoke(0,'context','storage').tasks[0];
+  assert.deepEqual([reopened.id,reopened.status,reopened.next],['T2','stale',null]);
+  assert.deepEqual(reopened.changedDecisions,outdated.changedDecisions);
+  invoke(1,'done',{id:'T2',expectedRevision:1,confirmation:'Obsolete decision'});
+  invoke(0,'checkpoint',{...second,expectedRevision:1,confirmation:'Checked after withdrawal'});
+  assert.equal(invoke(0,'resume','T2').status,'ready');
+  invoke(0,'done',{id:'T2',expectedRevision:2,confirmation:'Verified again'});
   const history=invoke(0,'history','D1');
   assert.deepEqual(history.map(d=>[d.revision,d.previous,d.state]),[[1,null,'active'],[2,1,'active'],[3,2,'revoked']]);
   assert.deepEqual(history.map(d=>[d.topic,d.key,d.value,d.reason,d.approval]),[
