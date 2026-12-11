@@ -2,14 +2,16 @@
 
 A.R.I.A — плагин для разработки ПО с ИИ-агентами. Он подключает навыки для уточнения требований, подготовки спецификаций, планирования, реализации с тестами и ревью кода. Агент подбирает навыки под задачу и при необходимости сохраняет спецификацию и план в репозитории.
 
-Текущая версия пакета — **2.0.0**. [Примечания к версии](RELEASE-NOTES.md).
+Версия **2.1.0** добавляет [проверяемую приёмку](skills/verification-before-completion/references/acceptance.md). Перед реализацией попросите агента «Зафиксируй критерии задачи, проверь результат и покажи, что осталось для приёмки». Плагин связывает требования с файлами и результатами запуска, запрашивает независимое ревью и отмечает устаревшие проверки. Итоговое решение остаётся за человеком.
+
+Для приёмки нужны Git, Node.js 20+ и авторизованный Codex CLI или Claude Code CLI. Ревью передаёт выбранному клиенту перечисленные в плане исходники, критерии, команды и измерения. Предварительно проверьте состав данных. История хранится в проекте в `.aria/acceptance/`. Отдельное приложение и постоянно работающая служба не нужны.
 
 ## Быстрый старт в Codex
 
 1. В терминале подключите каталог A.R.I.A.
 
    ```bash
-   codex plugin marketplace add aramm0399/ARIA
+   codex plugin marketplace add asemiclab/ARIA
    ```
 
 2. Откройте **Плагины → A.R.I.A Dev** в приложении Codex и установите **A.R.I.A** (`aria@aria-dev`). Если каталог ещё не появился, перезапустите приложение.
@@ -59,14 +61,16 @@ A.R.I.A — плагин для разработки ПО с ИИ-агентам
 
 ## Установка
 
-Выберите клиент, в котором работаете. В командах ниже указан адрес этого репозитория. Если устанавливаете плагин из своего форка, укажите адрес форка.
+Локальный ZIP предназначен для Codex и Claude Code. Сверьте SHA-256 архива с файлом рядом с ним, распакуйте в отдельную постоянную папку, сохранив скрытые каталоги. В корне должны находиться `SHA256SUMS`, `.agents`, `.codex-plugin` и `.claude-plugin`. Выполните инструкции своего клиента и начните новый чат в рабочем Git-проекте.
+
+Разделы для остальных клиентов относятся к полной копии исходного репозитория. Для установки из форка укажите в командах его адрес.
 
 ### Claude Code
 
-Подключите каталог плагинов этой копии и установите A.R.I.A.
+Подключите каталог и установите A.R.I.A. При установке из локального ZIP вместо идентификатора репозитория укажите полный путь к распакованной папке.
 
 ```text
-/plugin marketplace add aramm0399/ARIA
+/plugin marketplace add asemiclab/ARIA
 /plugin install aria@aria-dev
 ```
 
@@ -75,7 +79,7 @@ A.R.I.A — плагин для разработки ПО с ИИ-агентам
 Установите плагин из своего репозитория.
 
 ```bash
-agy plugin install https://github.com/aramm0399/ARIA
+agy plugin install https://github.com/asemiclab/ARIA
 ```
 
 Antigravity показывает описания установленных навыков. Описание `using-aria` подсказывает модели загрузить инструкции A.R.I.A в начале сессии. Для обновления повторите команду установки.
@@ -86,16 +90,13 @@ Antigravity показывает описания установленных н�
 
 ### Codex CLI
 
-Если вы работаете с локальной копией, зарегистрируйте каталог из папки репозитория.
+Из корня распакованной папки зарегистрируйте локальный каталог и установите плагин. Последняя команда показывает список установленных плагинов.
 
-```bash
-git clone https://github.com/aramm0399/ARIA.git
-cd ARIA
+```powershell
 codex plugin marketplace add .
-codex plugin marketplace list
+codex plugin add aria@aria-dev
+codex plugin list
 ```
-
-Затем установите **A.R.I.A** из **A.R.I.A Dev** в приложении Codex. [Документация Codex по локальным каталогам](https://developers.openai.com/plugins/build/plugins).
 
 ### Cursor
 
@@ -110,7 +111,7 @@ codex plugin marketplace list
 Установите плагин. Для последующих обновлений используйте вторую команду.
 
 ```bash
-devin plugins install aramm0399/ARIA
+devin plugins install asemiclab/ARIA
 devin plugins update aria
 ```
 
@@ -119,7 +120,7 @@ devin plugins update aria
 Добавьте каталог и установите плагин.
 
 ```bash
-droid plugin marketplace add https://github.com/aramm0399/ARIA
+droid plugin marketplace add https://github.com/asemiclab/ARIA
 droid plugin install aria@aria-dev
 ```
 
@@ -128,7 +129,7 @@ droid plugin install aria@aria-dev
 Установите расширение. Для последующих обновлений используйте вторую команду.
 
 ```bash
-gemini extensions install https://github.com/aramm0399/ARIA
+gemini extensions install https://github.com/asemiclab/ARIA
 gemini extensions update aria
 ```
 
@@ -137,7 +138,7 @@ gemini extensions update aria
 Подключите каталог и установите плагин.
 
 ```bash
-copilot plugin marketplace add aramm0399/ARIA
+copilot plugin marketplace add asemiclab/ARIA
 copilot plugin install aria@aria-dev
 ```
 
@@ -150,21 +151,21 @@ copilot plugin install aria@aria-dev
 Откройте менеджер командой `/plugins` и выберите **Marketplace → A.R.I.A**, если эта копия доступна в подключённом каталоге. Можно также установить плагин напрямую из своего репозитория.
 
 ```text
-/plugins install https://github.com/aramm0399/ARIA
+/plugins install https://github.com/asemiclab/ARIA
 ```
 
-[Подробная инструкция для Kimi Code](docs/README.kimi.md).
+Инструкция для Kimi Code есть в исходном репозитории в `docs/README.kimi.md`.
 
 ### OpenCode
 
-Установка в OpenCode выполняется отдельно. Попросите агента выполнить [инструкцию из этой копии](.opencode/INSTALL.md). Дополнительные сведения приведены в [руководстве для OpenCode](docs/README.opencode.md).
+Для установки OpenCode используйте `.opencode/INSTALL.md` и `docs/README.opencode.md` из исходного репозитория.
 
 ### Pi
 
 Установите A.R.I.A как пакет Pi из своего репозитория.
 
 ```bash
-pi install git:github.com/aramm0399/ARIA
+pi install git:github.com/asemiclab/ARIA
 ```
 
 Для разработки самого плагина загрузите локальную копию как временный пакет.
@@ -180,7 +181,7 @@ pi -e /path/to/aria
 Qwen Code поддерживает установку из каталогов Claude Code. Выполните команду и выберите `aria`, когда появится запрос. Для последующих обновлений используйте вторую команду.
 
 ```bash
-qwen extensions install aramm0399/ARIA
+qwen extensions install asemiclab/ARIA
 qwen extensions update aria
 ```
 
@@ -189,7 +190,7 @@ qwen extensions update aria
 Установите и включите плагин.
 
 ```bash
-hermes plugins install aramm0399/ARIA --enable
+hermes plugins install asemiclab/ARIA --enable
 ```
 
 Перезапустите активные сессии Hermes. При сжатии контекста в длинной сессии Hermes может потерять начальные инструкции A.R.I.A. Если навыки перестали срабатывать, откройте новую сессию.
@@ -206,7 +207,7 @@ muse plugins approve aria
 Для установки после клонирования используйте следующие команды.
 
 ```bash
-git clone https://github.com/aramm0399/ARIA.git aria
+git clone https://github.com/asemiclab/ARIA.git aria
 muse plugins install ./aria
 muse plugins approve aria
 ```
@@ -274,7 +275,7 @@ muse plugins update aria
 4. Для разработки навыков следуйте руководству [`writing-skills`](skills/writing-skills/SKILL.md).
 5. Заполните все разделы шаблона Pull Request. Краткое описание изменений напишите своими словами.
 
-Тесты поведения навыков используют внешний набор сценариев Quorum. Проверки инфраструктуры находятся в `tests/`. Порядок запуска описан в [руководстве по тестированию](docs/testing.md).
+Тесты поведения навыков используют внешний набор сценариев Quorum. В исходном репозитории проверки инфраструктуры находятся в `tests/`, руководство по тестированию — в `docs/testing.md`. Для проверки приёмки выполните `node --test tests/acceptance/*.test.mjs`, для проверки ZIP — `pwsh -File tests/packaging/test-local.ps1`.
 
 ## Обновление
 

@@ -13,6 +13,11 @@ description: Use when implementation is complete, all tests pass, and you need t
 
 ## Step 1: Verify Tests
 
+For a Git delivery with an acceptance contract, run `acceptance.mjs status`
+in the delivery tree as described in [verified acceptance](../verification-before-completion/references/acceptance.md).
+Surface outstanding items. Repeat on the integrated revision before claiming
+it is ready. A successful merge or branch test cannot carry over an earlier verdict.
+
 Run the project's full test suite (`npm test` / `cargo test` / `pytest` / `go test ./...`).
 
 **If tests fail**, report the failures and stop — the menu comes after a green suite:

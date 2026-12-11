@@ -105,6 +105,9 @@ aria:using-git-worktrees to create one or verify the existing one.
 Never start implementation on a main/master branch without your human
 partner's explicit consent.
 
+For Git, the controller runs [`acceptance.mjs plan`](../verification-before-completion/references/acceptance.md)
+before dispatch, then check, independent review and status after integration.
+
 Conversation memory does not survive compaction. In real sessions,
 controllers that lost their place have re-dispatched entire completed task
 sequences — the single most expensive failure observed. Track progress in

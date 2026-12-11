@@ -18,6 +18,13 @@ Write implementation plans for an engineer who has not seen this codebase or thi
 
 ## Scope Check
 
+For a Git implementation, turn the approved criteria into the project contract
+in [verified acceptance](../verification-before-completion/references/acceptance.md).
+Record the working-tree relative contract path, task ID, approved test commands,
+required observations and chosen reviewer in the plan. Run `acceptance.mjs plan`
+before implementation. Include a test adapter when the project's native runner
+does not already emit the required observations. Preserve the existing test suite.
+
 If the spec covers multiple independent subsystems, it should have been broken into sub-project specs during brainstorming. If it wasn't, suggest breaking this into separate plans — one per subsystem. Each plan should produce working, testable software on its own.
 
 ## File Structure

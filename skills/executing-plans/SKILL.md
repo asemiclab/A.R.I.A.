@@ -109,6 +109,9 @@ digraph process {
 
 Ensure the work happens in an isolated workspace: use
 aria:using-git-worktrees to create one or verify the existing one.
+
+For a Git delivery, follow [verified acceptance](../verification-before-completion/references/acceptance.md).
+Register the approved contract with `acceptance.mjs plan` in the selected workspace before the first implementation edit.
 Never start implementation on a main/master branch without your human
 partner's explicit consent.
 
@@ -234,6 +237,10 @@ A failing run records nothing; the task is not complete. When it records,
 mark the todo complete and take the next task.
 
 ## Final Review
+
+The task ledger records progress only. After the last edit and normal review,
+run check, review and status for the agreed task. Report any open findings,
+missing observations or stale results before claiming delivery.
 
 Run `../subagent-driven-development/scripts/review-package PLAN_FILE MERGE_BASE HEAD`
 by its absolute path, from the working tree you're executing in (MERGE_BASE = the commit the branch started from, e.g.

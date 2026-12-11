@@ -1,7 +1,7 @@
 {
   "name": "aria",
-  "description": "Core skills library for Claude Code: TDD, debugging, collaboration patterns, and proven techniques",
-  "version": "2.0.0",
+  "description": "Plan software changes, run checks against agreed criteria and independently review the evidence before delivery.",
+  "version": "2.1.0",
   "author": {
     "name": "Asemic Lab"
   },

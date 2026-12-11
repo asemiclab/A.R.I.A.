@@ -7,6 +7,15 @@ description: Use when about to claim work is complete, fixed, or passing, before
 
 ## Overview
 
+For Git implementation and explicit acceptance requests, load
+[verified acceptance](references/acceptance.md). Resolve `scripts/acceptance.mjs`
+relative to this skill and run it with Node from the target Git root. Use plan
+before edits, check after edits, review in a separate client session, and fresh
+status before delivery. Only ready=true on that snapshot permits a claim of
+technical readiness. Ask the human for any manual observations. Show the
+actual gap if a client, evidence or contract is unavailable. Continue using
+the checks below for analysis, non-Git work and ordinary task progress.
+
 **Core principle:** Evidence before claims, always.
 
 **Violating the letter of this rule is violating the spirit of this rule.**

@@ -228,6 +228,13 @@ order, and brainstorm them one at a time.
 
 ## The Written Design
 
+For implementation work in a Git project, give every agreed, observable
+requirement a stable ID. Include its expected result, implementation paths
+and either a concrete measurement or a human observation in the design.
+Hand these to writing-plans for `acceptance.mjs plan` as described in
+[verified acceptance](../verification-before-completion/references/acceptance.md).
+Keep existing IDs when revising the same task.
+
 Write a plain document a talented builder in the domain could plan
 from without going back to your human partner. Cover:
 
