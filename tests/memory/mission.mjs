@@ -27,8 +27,8 @@ try {
   invoke(0,'approve',first);
   const folder = join(root,'docs','aria','memory');
   const persisted = readFileSync(join(folder,readdirSync(folder).find(name=>name.endsWith('.json'))),'utf8');
-  for(const field of ['SQLite','Offline use','Owner, decision 42']) assert.ok(persisted.includes(field));
   const saved = JSON.parse(persisted).record.event;
+  assert.deepEqual(saved,{...first,kind:'decision',revision:1,previous:null,state:'active'});
   measured('decisions',saved.id+'@'+saved.revision+':'+saved.value);
 
   invoke(0,'replace',{id:'D1',expectedRevision:1,value:'Postgres',reason:'Now shared',approval:'Owner, decision 43'});
@@ -77,6 +77,11 @@ try {
   invoke(0,'revoke',{id:'D1',expectedRevision:2,reason:'Retired',approval:'Owner, decision 44'});
   const history=invoke(0,'history','D1');
   assert.deepEqual(history.map(d=>[d.revision,d.previous,d.state]),[[1,null,'active'],[2,1,'active'],[3,2,'revoked']]);
+  assert.deepEqual(history.map(d=>[d.topic,d.key,d.value,d.reason,d.approval]),[
+    ['storage','engine','SQLite','Offline use','Owner, decision 42'],
+    ['storage','engine','Postgres','Now shared','Owner, decision 43'],
+    ['storage','engine','Postgres','Retired','Owner, decision 44']
+  ]);
   assert.deepEqual(invoke(0,'context','storage').decisions,[]);
   measured('history',history.map(entry=>entry.revision+':'+entry.state).join(','));
 
