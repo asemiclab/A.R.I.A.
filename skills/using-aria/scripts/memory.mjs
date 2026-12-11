@@ -57,9 +57,16 @@ async function main(args) {
   const events = journal.events;
   let result;
   switch (action) {
-    case 'context':
-      result = {decisions:decisions(events,subject), tasks:tasks(events,subject)};
+    case 'context': {
+      const unfinished = tasks(events,subject).map(({id,topic}) => {
+        const {status,checkpoint,changed,latestRevision} = resume(root,events,id);
+        return {id,topic,status,latestRevision,changed,
+          revision:checkpoint?.revision ?? null, stage:checkpoint?.stage ?? null,
+          next:checkpoint?.next ?? null, confirmation:checkpoint?.confirmation ?? null};
+      });
+      result = {decisions:decisions(events,subject), tasks:unfinished};
       break;
+    }
     case 'history':
       result = decisionHistory(events,subject);
       break;

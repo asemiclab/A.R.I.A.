@@ -62,9 +62,14 @@ try {
   assert.equal(stale.status,'stale');
   assert.ok(stale.changed.includes('unit.txt'));
   assert.equal(stale.checkpoint.stage,'spec');
+  const restored = invoke(0,'context','storage').tasks[0];
+  assert.deepEqual([restored.status,restored.revision,restored.stage,restored.next,restored.changed],
+    ['stale',1,'spec','implement',['unit.txt']]);
   rmSync(join(root,'spec.txt'));
   const invalid = invoke(2,'resume','T1');
   assert.equal(invalid.checkpoint,null);
+  const noEvidence = invoke(0,'context','storage').tasks[0];
+  assert.deepEqual([noEvidence.status,noEvidence.stage,noEvidence.next],['stale',null,null]);
   invoke(1,'done',{id:'T1',expectedRevision:2,confirmation:'Obsolete run'});
   writeFileSync(join(root,'spec.txt'),'agreed');
   writeFileSync(join(root,'unit.txt'),'tested');
