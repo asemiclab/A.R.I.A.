@@ -23,6 +23,22 @@ This is not negotiable. You cannot rationalize your way out of this.
 
 Then announce "Using [skill] to [purpose]" and follow the skill exactly. If it has a checklist, create a todo per item.
 
+## Project memory
+
+At the start of a fresh session in a Git project with `docs/aria/memory/`, run
+`node "<installed using-aria>/scripts/memory.mjs" context` from its Git root.
+Read the relevant active decisions and unfinished tasks before proposing changes.
+For a task you are resuming, run `resume <id>` to verify its files first.
+
+When a requirement changes, compare its meaning with those decisions. Use
+`check` with the existing topic and key for each proposed value. If wording
+or a check reveals a conflict, show both constraints and seek an explicit
+choice before changing the affected work. Record an approval, replacement or
+revocation only when your human partner explicitly authorizes that decision
+and you can cite the approval. When a stage is confirmed, checkpoint its
+files, evidence and next step. See [project memory](references/project-memory.md)
+for the commands, including recovery when files change.
+
 ## Skill Priority
 
 When multiple skills apply, process skills come first — they set the approach, then implementation skills (frontend-design, etc.) carry it out. Brainstorming and systematic-debugging are A.R.I.A' most common process skills, but the rule holds for any of them.

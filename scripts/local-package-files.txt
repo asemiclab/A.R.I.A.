@@ -77,6 +77,11 @@ skills/using-aria/references/gemini-tools.md
 skills/using-aria/references/hermes-tools.md
 skills/using-aria/references/muse-tools.md
 skills/using-aria/references/pi-tools.md
+skills/using-aria/references/project-memory.md
+skills/using-aria/scripts/decisions.mjs
+skills/using-aria/scripts/memory-store.mjs
+skills/using-aria/scripts/memory.mjs
+skills/using-aria/scripts/tasks.mjs
 skills/using-git-worktrees/SKILL.md
 skills/verification-before-completion/SKILL.md
 skills/verification-before-completion/references/acceptance.md

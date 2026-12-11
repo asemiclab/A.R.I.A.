@@ -81,7 +81,7 @@ V1 `plugin` key and the V2 `plugins` key):
 
 ```json
 {
-  "plugin": ["aria@git+https://github.com/OWNER/REPO.git#v2.1.0"]
+  "plugin": ["aria@git+https://github.com/OWNER/REPO.git#v2.2.0"]
 }
 ```
 

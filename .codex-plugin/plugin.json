@@ -1,7 +1,7 @@
 {
   "name": "aria",
-  "version": "2.1.0",
-  "description": "Plan software changes, run checks against agreed criteria and independently review the evidence before delivery.",
+  "version": "2.2.0",
+  "description": "Recall approved project decisions, resume verified work and independently review changes against agreed criteria.",
   "author": {
     "name": "Asemic Lab"
   },
@@ -21,8 +21,8 @@
   "hooks": {},
   "interface": {
     "displayName": "A.R.I.A",
-    "shortDescription": "Planning, TDD, independent review and verifiable acceptance",
-    "longDescription": "A.R.I.A links agreed requirements to code, test results and manual checks. Review the evidence in a separate CLI session and see which checks need repeating after edits.",
+    "shortDescription": "Project memory, verified checkpoints and independent review",
+    "longDescription": "A.R.I.A keeps approved decisions in the project, flags conflicting requirements and checks files before resuming a task. Link requirements to test results and review the evidence in a separate CLI session.",
     "developerName": "Asemic Lab",
     "category": "Developer Tools",
     "capabilities": [
@@ -32,7 +32,7 @@
     ],
     "defaultPrompt": [
       "I've got an idea for something I'd like to build.",
-      "Let's add a feature to this project.",
+      "Resume this project from the latest confirmed stage and show which files changed.",
       "Define acceptance criteria, verify the implementation and show me what still needs review."
     ],
     "websiteURL": "https://asemic.ru/",

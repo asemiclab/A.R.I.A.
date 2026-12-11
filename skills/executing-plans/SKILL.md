@@ -27,20 +27,26 @@ ledger and the tool results carry the record.
 **Continuous execution:** Do not pause to check in with your human partner
 between tasks. They chose inline execution to spend less, not to answer
 "should I continue?" after every task. Execute all tasks from the plan
-without stopping.
+without stopping for routine progress updates.
 
-**Rulings, not stalls.** Conflicts, ambiguities, plan defects — decide them.
-The spec is the binding authority, the plan is its argument, and your
-judgment settles what neither answers. Record every decision in the ledger
+**Engineering rulings.** Resolve implementation ambiguities and plan defects
+within the approved project decisions and spec. Record each ruling in the ledger
 as `Ruling: <what you decided> — <why> — <what it costs if wrong>`, and keep
 going. Deviating from the plan without a ledgered ruling is a decision made
 in secret.
 
-Four things stop you, and only these: an irreversible or destructive
+Stop for an irreversible or destructive
 operation; a security-sensitive action; a side effect outside this worktree
 that norms say you ask about first (a merge, a push to a shared branch, a
 publish); and a plan so broken that every path forward is a guess. For
 those, stop and ask.
+
+At entry, if the Git project has `docs/aria/memory/`, run `context` from its
+Git root, including when invoked directly. A requirement that conflicts with an approved decision
+needs your human partner's explicit choice. Continue independent tasks while
+that choice is pending. On a confirmed stage, save a scoped checkpoint. On
+return, verify it with `resume` before following the ledger's next step.
+Use the [project memory commands](../using-aria/references/project-memory.md).
 
 ## When to Use
 
@@ -132,12 +138,13 @@ and the new one resumes from the same ledger.
   (`<repo-root>/.aria/sdd/<plan-basename>/`), home to every
   artifact for THIS plan: ledger, briefs, review packages. Another plan's
   directory is never yours to read or write.
-- Check for this plan's ledger at `<workspace>/progress.md`. If its first
-  line names your plan file, tasks with a `Task <N>: complete` line are
-  DONE — do not redo them; resume at the first task without one. Their
-  commits exist in git even when your context no longer remembers making
-  them: after compaction, trust the ledger and `git log` over your own
-  recollection. A ledger whose first line names a different plan file is
+- Check for this plan's ledger at `<workspace>/progress.md`. For tasks in
+  project memory, `resume <id>` takes precedence over a ledger completion
+  line. If stale, use the returned checkpoint, inspect changed files and
+  repeat the affected checks before advancing. With no matching checkpoint,
+  re-establish evidence from the start. For tasks without project memory,
+  use this plan's completion lines and `git log`.
+  A ledger whose first line names a different plan file is
   another plan's progress: leave it and start your own, fresh.
 - Create the ledger with its identity as the first line:
   `# SDD ledger — plan: <plan file path>`.
@@ -160,7 +167,7 @@ Interfaces blocks tell you where to look: for every task that consumes
 what an earlier task produces, one ledger row — the two tasks, what one
 produces against what the other consumes, and what you found. Tasks that
 share nothing get no row; a plan whose tasks share nothing gets the single
-line `Pre-flight: no shared interfaces`. Rule on each conflict a row
+line `Pre-flight: no shared interfaces`. Rule on each internal plan conflict a row
 surfaces with the spec as the binding authority, record the ruling beside
 its row, and start Task 1. Each task's own text is checked when you read
 its brief, not here.
@@ -321,7 +328,7 @@ Use aria:finishing-a-development-branch.
 | "I'll run the full suite at the end instead of per step" | Per-step runs are how you learn which step broke it. The end-of-task run is the contract, not a substitute. |
 | "The plan is wrong here, I'll just do the right thing" | Do the right thing and ledger the ruling. Unledgered deviation is a decision made in secret. |
 | "I'll write the ledger lines after a few tasks" | Compaction does not wait for a convenient moment. One line per task, in the same message as the commit. |
-| "Let me check in before the next task" | They chose inline to spend less. Progress prompts spend their time instead. Only the four stops stop you. |
+| "Let me check in before the next task" | Continue routine work. Ask when a decision requires your human partner. |
 | "I read my own diff carefully; the final reviewer is redundant" | Same author, same blind spots. The reviewer is the only fresh context this run buys. |
 | "Tests should pass, the change was trivial" | "Should" is not evidence. The contract requires the command and its output. |
 | "Subagents are slow and expensive, I'll skip the final review too" | Inline already removed the per-task reviewers. One review of the whole branch is the floor, not the ceiling. |

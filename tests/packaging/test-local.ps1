@@ -50,6 +50,11 @@ try {
                       '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json',
                       'hooks/hooks.json', 'hooks/session-start', 'hooks/run-hook.cmd',
                       'assets/app-icon.png', 'assets/aria-small.svg', 'README.md', 'LICENSE',
+                      'skills/using-aria/references/project-memory.md',
+                      'skills/using-aria/scripts/memory.mjs',
+                      'skills/using-aria/scripts/memory-store.mjs',
+                      'skills/using-aria/scripts/decisions.mjs',
+                      'skills/using-aria/scripts/tasks.mjs',
                       'skills/verification-before-completion/references/acceptance.md',
                       'skills/verification-before-completion/scripts/acceptance.mjs') {
         if ($paths -cnotcontains $path) { throw "Missing $path" }
@@ -62,6 +67,25 @@ try {
     if ($LASTEXITCODE -ne 0 -or -not ($help -match [regex]::Escape($version))) {
         throw 'Packaged acceptance CLI failed to load or reported the wrong version'
     }
+    $project = New-Item -ItemType Directory -Path "$work/empty project"
+    git -C $project.FullName init --quiet
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to initialize the smoke test project' }
+    Push-Location -LiteralPath $project.FullName
+    try {
+        $memory = "$out/skills/using-aria/scripts/memory.mjs"
+        $memoryHelp = node $memory --help
+        if ($LASTEXITCODE -ne 0 -or -not ($memoryHelp -match [regex]::Escape($version))) {
+            throw 'Packaged memory CLI failed to report the package version'
+        }
+        $context = node $memory context
+        if ($LASTEXITCODE -ne 0) { throw 'Packaged memory CLI failed to load' }
+        $parsed = $context | ConvertFrom-Json
+        if ($parsed.decisions -isnot [array] -or $parsed.decisions.Count -ne 0 -or
+            $parsed.tasks -isnot [array] -or $parsed.tasks.Count -ne 0) {
+            throw 'Unexpected memory in a fresh project'
+        }
+        if (Test-Path -LiteralPath 'docs/aria/memory') { throw 'Reading context created a journal' }
+    } finally { Pop-Location }
     if ((Test-Path -LiteralPath "$root/CLAUDE.md") -ne ($paths -ccontains 'CLAUDE.md')) {
         throw 'CLAUDE.md presence differs from source'
     }

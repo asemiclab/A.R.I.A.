@@ -1,0 +1,114 @@
+{
+  "task": "P1-220",
+  "requirements": [
+    {
+      "id": "ARIA-12",
+      "expected": "An explicitly approved decision is stored in project documentation with its constraint, reason and approval reference.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/decisions.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    },
+    {
+      "id": "ARIA-13",
+      "expected": "Replacing and revoking a decision preserves the linked prior revisions and rejects a stale expected revision.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/decisions.mjs"
+      ]
+    },
+    {
+      "id": "ARIA-14",
+      "expected": "A fresh process restores relevant active decisions and unfinished task state from the current project.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/decisions.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/verification-before-completion/scripts/contract.mjs",
+        "skills/using-aria/references/project-memory.md",
+        "skills/using-aria/SKILL.md"
+      ]
+    },
+    {
+      "id": "ARIA-15",
+      "expected": "A new requirement that assigns a different value to a governed key is reported against the active decision.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/decisions.mjs",
+        "skills/using-aria/references/project-memory.md",
+        "skills/using-aria/SKILL.md"
+      ]
+    },
+    {
+      "id": "ARIA-16",
+      "expected": "Resuming work uses the latest confirmed checkpoint whose declared evidence still matches and identifies changed files.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/decisions.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/verification-before-completion/scripts/contract.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "memory",
+      "argv": [
+        "node",
+        "tests/memory/mission.mjs"
+      ],
+      "files": [
+        "tests/memory/mission.mjs"
+      ],
+      "cases": [
+        {
+          "id": "decisions",
+          "requirement": "ARIA-12",
+          "expected": "D1@1:SQLite",
+          "actions": [
+            "decisions"
+          ]
+        },
+        {
+          "id": "history",
+          "requirement": "ARIA-13",
+          "expected": "1:active,2:active,3:revoked",
+          "actions": [
+            "history"
+          ]
+        },
+        {
+          "id": "context",
+          "requirement": "ARIA-14",
+          "expected": "D1@2+T1@2:review",
+          "actions": [
+            "context"
+          ]
+        },
+        {
+          "id": "conflicts",
+          "requirement": "ARIA-15",
+          "expected": "D1@2:Postgres",
+          "actions": [
+            "conflicts"
+          ]
+        },
+        {
+          "id": "resume",
+          "requirement": "ARIA-16",
+          "expected": "tests>spec>none>done",
+          "actions": [
+            "resume"
+          ]
+        }
+      ]
+    }
+  ]
+}

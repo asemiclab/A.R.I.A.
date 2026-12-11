@@ -7,8 +7,8 @@
   "plugins": [
     {
       "name": "aria",
-      "description": "Plan software changes, run checks against agreed criteria and independently review the evidence before delivery.",
-      "version": "2.1.0",
+      "description": "Recall approved project decisions, resume verified work and independently review changes against agreed criteria.",
+      "version": "2.2.0",
       "source": "./",
       "author": {
         "name": "Asemic Lab"

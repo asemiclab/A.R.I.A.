@@ -1,0 +1,139 @@
+import { createHash } from 'node:crypto';
+import {
+  closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync,
+} from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { ensure, fields, filePath, id as validateId, text } from '../../verification-before-completion/scripts/contract.mjs';
+
+const checkpointFields = ['id', 'expectedRevision', 'topic', 'stage', 'next', 'files', 'confirmation'];
+const doneFields = ['id', 'expectedRevision', 'confirmation'];
+
+function evidencePath(path) {
+  filePath(path);
+  const parts = path.split('/');
+  ensure(!/^docs\/aria\/memory(?:\/|$)/i.test(path) && !parts.some(part =>
+    /^\.aria$/i.test(part) || /[\x00-\x1f<>|?*"]/.test(part) ||
+    /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)/i.test(part)),
+  'Unsafe task evidence path: ' + path);
+  return parts;
+}
+
+function inspect(root, path) {
+  let name = root;
+  for (const part of evidencePath(path)) {
+    name = join(name, part);
+    ensure(!lstatSync(name).isSymbolicLink(), 'Linked evidence path: ' + path);
+  }
+  // Resolve short Windows aliases, which may hide a private directory name.
+  const actual = relative(root, realpathSync.native(name)).split(sep).join('/');
+  evidencePath(actual);
+  return name;
+}
+
+function digest(root, path) {
+  const name = inspect(root, path);
+  const fd = openSync(name, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const before = fstatSync(fd, { bigint: true });
+    ensure(before.isFile(), 'Expected a regular evidence file: ' + path);
+    const hash = createHash('sha256');
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    let length = 0n;
+    for (;;) {
+      const count = readSync(fd, buffer, 0, buffer.length, null);
+      if (!count) break;
+      length += BigInt(count);
+      ensure(length <= before.size, 'Evidence changed during read: ' + path);
+      hash.update(buffer.subarray(0, count));
+    }
+    const after = lstatSync(inspect(root, path), { bigint: true });
+    ensure(length === before.size && before.dev === after.dev && before.ino === after.ino &&
+      before.size === after.size && before.mtimeNs === after.mtimeNs && before.ctimeNs === after.ctimeNs,
+    'Evidence changed during read: ' + path);
+    return hash.digest('hex');
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function capture(root, paths) {
+  ensure(Array.isArray(paths) && paths.length > 0, 'Expected nonempty evidence files');
+  const seen = new Set();
+  return paths.map(path => {
+    const sha256 = digest(root, path);
+    const actual = realpathSync.native(join(root, path));
+    const key = process.platform === 'win32' ? actual.toLowerCase() : actual;
+    ensure(!seen.has(key), 'Duplicate evidence path: ' + path);
+    seen.add(key);
+    return { path, sha256 };
+  });
+}
+
+export function tasks(events, topic) {
+  const latest = new Map();
+  for (const event of events) {
+    if (event.kind === 'task') latest.set(event.id, event);
+  }
+  return [...latest.values()].filter(event => event.action === 'checkpoint' &&
+    (topic === undefined || topic === event.topic));
+}
+
+export function resume(root, events, id) {
+  validateId(id);
+  const history = events.filter(event => event.kind === 'task' && event.id === id);
+  const latest = history.at(-1);
+  ensure(latest, 'Unknown task: ' + id);
+  const project = realpathSync.native(root);
+  const hashes = new Map();
+  let changed;
+  let checkpoint = null;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const event = history[i];
+    if (event.action !== 'checkpoint') continue;
+    const mismatches = [];
+    for (const file of event.files) {
+      if (!hashes.has(file.path)) {
+        try {
+          hashes.set(file.path, digest(project, file.path));
+        } catch {
+          // Deleted, unreadable and redirected evidence all require re-confirmation.
+          hashes.set(file.path, null);
+        }
+      }
+      if (hashes.get(file.path) !== file.sha256) mismatches.push(file.path);
+    }
+    changed ??= mismatches;
+    if (!mismatches.length) {
+      checkpoint = event;
+      break;
+    }
+  }
+  const status = latest.action === 'done' ? 'done' : changed.length ? 'stale' : 'ready';
+  return { status, checkpoint, changed, latestRevision: latest.revision };
+}
+
+// The caller commits the returned event against the same journal snapshot.
+export function changeTask(root, events, action, input) {
+  ensure(action === 'checkpoint' || action === 'done', 'Unknown task action: ' + action);
+  fields(input, action === 'checkpoint' ? checkpointFields : doneFields, 'task');
+  const id = validateId(input.id);
+  const confirmation = text(input.confirmation, 'confirmation');
+  const current = events.findLast(event => event.kind === 'task' && event.id === id);
+  const previous = current?.revision ?? 0;
+  ensure(Number.isSafeInteger(input.expectedRevision) && input.expectedRevision === previous,
+    'Stale or invalid revision for ' + id + ': current revision is ' + previous);
+  ensure(current?.action !== 'done', 'Task already done: ' + id);
+  const revision = previous + 1;
+  if (action === 'done') {
+    const result = resume(root, events, id);
+    ensure(result.status === 'ready', 'Stale task evidence: ' + result.changed.join(', '));
+    return { ...current, action, revision, confirmation };
+  }
+  const topic = input.topic;
+  ensure(typeof topic === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(topic), 'Invalid task topic');
+  ensure(!current || current.topic === topic, 'Task topic cannot change: ' + id);
+  const stage = text(input.stage, 'stage');
+  const next = text(input.next, 'next');
+  const files = capture(realpathSync.native(root), input.files);
+  return { kind: 'task', action, id, revision, topic, stage, next, files, confirmation };
+}
