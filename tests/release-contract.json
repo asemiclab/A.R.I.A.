@@ -60,6 +60,7 @@
         "scripts/local-package-files.txt",
         "scripts/package-local.ps1",
         "tests/packaging/check.ps1",
+        "tests/packaging/verify-install.mjs",
         "tests/release-check.mjs",
         "tests/acceptance/integration.test.mjs",
         "tests/acceptance/reviewer.test.mjs",
@@ -90,7 +91,7 @@
     {
       "id": "desktop",
       "argv": ["node","tests/release-desktop.mjs"],
-      "files": ["tests/release-desktop.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs","tests/memory/delegation-evidence.mjs","tests/memory/observe-pretool.mjs"],
+      "files": ["tests/release-desktop.mjs","tests/packaging/verify-install.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs","tests/memory/delegation-evidence.mjs","tests/memory/observe-pretool.mjs"],
       "timeoutMs": 900000,
       "cases": [
         {

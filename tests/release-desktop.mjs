@@ -9,6 +9,7 @@ import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge,checkReply,deliveryEvidence,deliveryCutoff} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
+import {verifyInstallation} from './packaging/verify-install.mjs';
 import {observation,verifiedOpening} from './memory/delegation-evidence.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
@@ -20,10 +21,7 @@ async function desktop(binary,payload,env,tmp){
  const plugin=join(home,'plugins','cache','aria-dev','aria','3.0.0');
  assert.equal(realpathSync(opt.plugin),realpathSync(plugin));
  const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
- for(const line of readFileSync(join(payload,'SHA256SUMS'),'utf8').trim().split(/\r?\n/)){
-  const [hex,file]=line.split('  ');
-  assert.equal(sha(readFileSync(join(plugin,file))),hex,file);
- }
+ verifyInstallation(payload,plugin,tmp);
  const hooks=JSON.parse(readFileSync(opt.hooks,'utf8')).result.data[0];
  const base=realpathSync(hooks.cwd),target=realpathSync(env.ARIA_LIVE_ROOT);
  const sub=relative(base,target).split(sep).join('/');
@@ -201,7 +199,8 @@ async function desktop(binary,payload,env,tmp){
   if(originalActions)assert.ok(originalActions.includes(evidence),'Changed child session since original delivery');
  }
  for(const label of ['codex-desktop-sole-trusted-plugin-replay','ordinary-user-prompt-before-tools'])assert.ok(entry.actions.includes(label));
- return [...actions,'fresh-PreToolUse','challenge-'+nonce,...entry.actions];
+ verifyInstallation(payload,plugin);
+ return [...actions,'exact-trusted-cache','rejected-extra-file-and-modified-manifest','fresh-PreToolUse','challenge-'+nonce,...entry.actions];
 }
 
 const tmp=mkdtempSync(join(tmpdir(),'aria-live-'));

@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {verifyInstallation} from './packaging/verify-install.mjs';
 const env={...process.env};
 for(const key of Object.keys(env))if(/^ARIA_PROJECT_|^ARIA_TEST_PLUGIN$/i.test(key))delete env[key];
 assert.ok(env.ARIA_PREVIOUS,'Set ARIA_PREVIOUS to an extracted 2.4.0 plugin');
@@ -20,10 +21,7 @@ async function install(payload,base){
  execFileSync(binary,['plugin','marketplace','add',payload],options);
  execFileSync(binary,['plugin','add','aria@aria-dev'],options);
  const installed=join(home,'plugins','cache','aria-dev','aria','3.0.0');
- for(const line of readFileSync(join(payload,'SHA256SUMS'),'utf8').trim().split(/\r?\n/)){
-  const [hex,file]=line.split('  ');
-  assert.equal(createHash('sha256').update(readFileSync(join(installed,file))).digest('hex'),hex,file);
- }
+ verifyInstallation(payload,installed,base);
  const child=spawn(binary,['app-server'],{...options,stdio:['pipe','pipe','inherit']});
  const done=once(child,'close');
  const send=(method,id,params)=>child.stdin.write(JSON.stringify({method,id,params})+'\n');
@@ -62,6 +60,7 @@ async function install(payload,base){
   }
   assert.equal(verified.size,2);
  }finally{child.stdin.end();child.kill();await done}
+ verifyInstallation(payload,installed);
  console.log('Verified Codex installation, 15 skills and 3 registered hooks in a fresh profile');
 }
 const tmp=mkdtempSync(join(tmpdir(),'aria-300-gate-'));
@@ -70,7 +69,7 @@ try{
  execFileSync('pwsh',['-NoProfile','-NonInteractive','-File','tests/packaging/check.ps1','-Destination',dest],{env,stdio:'inherit'});
  const digest=createHash('sha256').update(readFileSync(join(dest,'aria-3.0.0.zip'))).digest('hex');
  await install(cwd,tmp);
- const actions=['rebuild-and-verify','codex-install-and-list','sha256-'+digest];
+ const actions=['rebuild-and-verify','codex-install-and-list','sha256-'+digest,'exact-clean-cache','rejected-extra-file-and-modified-manifest'];
  for(const p of ['.codex-plugin/plugin.json','.claude-plugin/plugin.json','package.json']){
    assert.equal(JSON.parse(readFileSync(join(cwd,p))).version,'3.0.0');
  }
