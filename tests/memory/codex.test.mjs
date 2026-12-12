@@ -93,6 +93,12 @@ test('binding refuses a profile inside its workspace, including through a juncti
 
 test('plugin binding survives relocation and does not change the workspace or user hooks',t=>{
   const p=project(t); p.seed();
+  const second=join(p.parent,'second');
+  execFileSync('git',['init','-q',second]);
+  execFileSync(process.execPath,[cli,'approve'],{cwd:second,input:JSON.stringify({
+    id:'OTHER42',topic:'local',key:'format',value:'JSON',reason:'second',approval:'fixture'
+  })});
+  assert.match(hook(second),/OTHER42@1 active/);
   const before=snapshot(p.parent);
   const home=mkdtempSync(join(tmpdir(),'codex профиль '));
   t.after(()=>rmSync(home,{recursive:true,force:true}));
@@ -119,7 +125,14 @@ test('plugin binding survives relocation and does not change the workspace or us
   assert.equal(manage('--status').stdout.trim(),'unbound');
   assert.notEqual(manage('--bind','bad/path').status,0);
   assert.equal(manage('--bind',target.projectId).status,0);
-  assert.equal(manage('--bind',target.projectId).status,0);
+  assert.equal(invoke(target,'`second`'),'');
+  assert.equal(invoke(),'');
+  assert.equal(manage('--unbind').status,0);
+  assert.notEqual(manage('--bind',target.projectId,'../outside').status,0);
+  assert.equal(manage('--bind',target.projectId,'проект 1').status,0);
+  assert.equal(manage('--bind',target.projectId,'проект 1').status,0);
+  assert.notEqual(manage('--bind',target.projectId,'second').status,0);
+  assert.equal(invoke(target,'`second`'),'');
   assert.notEqual(manage('--bind','other').status,0);
   assert.equal(manage('--status').stdout.trim(),target.projectId);
   assert.match(invoke(),/T73@1 ready/);
@@ -132,6 +145,10 @@ test('plugin binding survives relocation and does not change the workspace or us
     cpSync(join(plugin,scripts),join(env.PLUGIN_ROOT,scripts),{recursive:true});
   }
   assert.match(invoke(),/DR7@1 active/);
+  assert.equal(manage('--unbind').status,0);
+  assert.equal(manage('--bind',target.projectId,'second').status,0);
+  assert.match(invoke(target,'`second`'),/OTHER42@1 active/);
+  assert.equal(invoke(),'');
   assert.equal(manage('--unbind').status,0);
   assert.equal(invoke(),'');
   assert.equal(manage('--status').stdout.trim(),'unbound');

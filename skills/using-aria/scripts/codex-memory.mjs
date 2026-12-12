@@ -14,7 +14,7 @@ const stat = path => lstatSync(path,{throwIfNoEntry:false});
 
 // Keep opt-in outside repositories and the versioned plugin cache. A checkout
 // must not select its own destination or supply a command to execute.
-function binding(workspace,action='--status',id) {
+function binding(workspace,action='--status',id,children=[]) {
   const home=process.env.CODEX_HOME || join(homedir(),'.codex');
   if(!isAbsolute(home)) throw new Error('CODEX_HOME must be absolute');
   // Resolve the profile before comparing, including junctions in its parents.
@@ -43,16 +43,24 @@ function binding(workspace,action='--status',id) {
     if(!info.isFile() || info.size>32768) throw new Error('Invalid binding file');
     const data=JSON.parse(readFileSync(file,'utf8'));
     if(data.workspace!==workspace || !valid(data.projectId)) throw new Error('Invalid project binding');
-    current=data.projectId;
+    current=data;
   }
   if(action==='--bind') {
     if(!valid(id)) throw new Error('Expected local Codex project ID');
-    if(current && current!==id) throw new Error('Run --unbind before switching projects');
+    const roots=[...new Set(children.map(name=>{
+      const child=childProject(workspace,'`'+name+'`');
+      if(!child) throw new Error('Expected an existing child Git repository');
+      return realpathSync.native(child);
+    }))].sort();
+    const requested={workspace,projectId:id,roots};
+    const json=JSON.stringify(requested);
+    if(Buffer.byteLength(json)>32767) throw new Error('Too many repositories');
+    if(current && JSON.stringify(current)!==json) throw new Error('Run --unbind before switching projects or repositories');
     if(!current) {
       mkdirSync(dir,{recursive:true,mode:0o700});
-      writeFileSync(file,JSON.stringify({workspace,projectId:id})+'\n',{flag:'wx',mode:0o600});
+      writeFileSync(file,json+'\n',{flag:'wx',mode:0o600});
     }
-    return id;
+    return requested;
   }
   if(action==='--unbind' && current) {
     unlinkSync(file);
@@ -148,13 +156,17 @@ function delegate({cwd,hook_event_name,tool_name,tool_input:args}) {
      args.target.environment?.type!=='local' || typeof args.prompt!=='string' ||
      !args.prompt.trim() || args.prompt.includes(marker)) return;
   const base=realpathSync.native(cwd);
-  const projectId=delegated ? process.argv[3] : binding(base);
+  const profile=delegated ? null : binding(base);
+  const projectId=delegated ? process.argv[3] : profile?.projectId;
   if(!projectId || args.target.projectId!==projectId) return;
   if(delegated && (!process.argv[4] || !isAbsolute(process.argv[4]) ||
      relative(realpathSync.native(process.argv[4]),base)!=='')) return;
   const target=childProject(base,args.prompt);
   // Never substitute a parent repository for an ambiguous or missing child.
   if(!target && (args.prompt.includes('`') || !stat(join(base,'.git')))) return;
+  // A workspace binding does not grant access to neighbouring Git journals.
+  if(profile && target && (!Array.isArray(profile.roots) ||
+      !profile.roots.includes(realpathSync.native(target)))) return;
   let data;
   try { data=checkedContext(target||base,true,true); }
   catch { data='Project memory unavailable. Recheck before continuing. No verified checkpoint.'; }
@@ -170,8 +182,10 @@ const action=process.argv[2];
 const management=['--bind','--status','--unbind'].includes(action);
 async function main() {
   if(management) {
-    if(process.argv.length!==(action==='--bind'?4:3)) throw new Error('Invalid arguments');
-    console.log(binding(realpathSync.native(process.cwd()),action,process.argv[3]) || 'unbound');
+    if(action==='--bind'?process.argv.length<4:process.argv.length!==3) throw new Error('Invalid arguments');
+    const saved=binding(realpathSync.native(process.cwd()),action,process.argv[3],process.argv.slice(4));
+    console.log(saved?.projectId || 'unbound');
+    if(saved?.roots?.length) console.error('Allowed repositories:',JSON.stringify(saved.roots));
     return;
   }
   let input='';
