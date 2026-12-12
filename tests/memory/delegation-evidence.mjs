@@ -1,5 +1,48 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync,lstatSync} from 'node:fs';
+import {join} from 'node:path';
+import {hash} from '../../skills/verification-before-completion/scripts/contract.mjs';
+
+// Read each event once, including all successors of the challenge. A second
+// anchor comes from the operator's original check receipt, outside this read.
+function checkedEvent(entries,name,pin){
+ let previous=null,selected;
+ for(const [index,[file,record]] of entries.entries()){
+  assert.equal(file,String(index+1).padStart(8,'0')+'.json','Ledger gap');
+  assert.equal(record.event.previous,previous,'Broken ledger link');
+  assert.equal(record.hash,hash(record.event),'Modified ledger event');
+  previous=record.hash;
+  if(file===name)selected=record;
+ }
+ assert.equal(entries.at(-1)?.[1].event.type,'checking','Missing current check');
+ assert.equal(entries[0][1].event.plan.task,'RELEASE-300');
+ assert.equal(selected?.event.type,'checked');
+ assert.equal(selected.hash,pin,'Different original check');
+ const event=selected.event;
+ assert.equal(event.digest,event.snapshot.digest);
+ assert.deepEqual(event.measurements.map(m=>m.id),['zip','desktop']);
+ for(const m of event.measurements)assert.equal(m.digest,event.digest);
+ return event;
+}
+export function originalCheck(dir,name,pin){
+ assert.match(name,/^\d{8}\.json$/);
+ assert.match(pin,/^[a-f0-9]{64}$/);
+ const entries=readdirSync(dir).filter(f=>f.endsWith('.json')).sort().map(file=>{
+  const path=join(dir,file);
+  assert.ok(lstatSync(path).isFile());
+  return [file,JSON.parse(readFileSync(path,'utf8'))];
+ });
+ const result=checkedEvent(entries,name,pin);
+ // Check the verifier itself on isolated in-memory copies of actual evidence.
+ const copy=structuredClone(entries);
+ const changed=copy.find(([file])=>file===name)[1];
+ changed.event.measurements[1].finished='2099-01-01T00:00:00Z';
+ assert.throws(()=>checkedEvent(copy,name,pin),/Modified ledger event/);
+ changed.hash=hash(changed.event);
+ assert.throws(()=>checkedEvent(copy,name,pin),/Broken ledger link/);
+ assert.throws(()=>checkedEvent(entries,name,'wrong'),/Different original check/);
+ return result;
+}
 
 // Only the first invocation emits a challenge. Its stdout is captured by
 // runCheck in the hash-chained ledger even if a later transcript check fails.

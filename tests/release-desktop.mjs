@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {originalCalls,verifyOperator,issueChallenge,recordedChallenge} from './memory/delegation-evidence.mjs';
+import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
@@ -52,10 +52,7 @@ async function desktop(binary,payload,env,tmp){
  // Require the original measured challenge, exact ZIP and delivery time interval.
  // Even here the native app-server test below must observe all 3 live hooks anew.
  if(env.ARIA_DELIVERY_RUN){
-  assert.match(env.ARIA_DELIVERY_RUN,/^\d{8}\.json$/);
-  const ledgerPath=join('.aria','acceptance','RELEASE-300',env.ARIA_DELIVERY_RUN);
-  const ledger=JSON.parse(readFileSync(ledgerPath)).event;
-  assert.equal(ledger.type,'checked');
+  const ledger=originalCheck(join('.aria','acceptance','RELEASE-300'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH);
   const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
   assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
   const measured=ledger.measurements.find(m=>m.id==='desktop');
@@ -63,6 +60,10 @@ async function desktop(binary,payload,env,tmp){
   // Read its immutable binding first, then verify the local copy and logs.
   assert.equal(measured.digest,find('zip').digest);
   nonce=recordedChallenge(measured,zip);
+  assert.throws(()=>recordedChallenge({...measured,output:''},zip));
+  assert.throws(()=>recordedChallenge({...measured,output:measured.output+'\n'+measured.output},zip));
+  assert.throws(()=>recordedChallenge({...measured,verification:randomUUID()},zip));
+  assert.throws(()=>recordedChallenge(measured,'0'.repeat(64)));
   assert.equal(readFileSync(challengeFile,'utf8'),nonce);
   started=Date.parse(measured.started);finished=Date.parse(measured.finished);
   const created=statSync(challengeFile).birthtimeMs;
@@ -82,6 +83,7 @@ async function desktop(binary,payload,env,tmp){
  assert.match(key,/^[\w.-]+@\d+$/);assert.equal(task.status,'ready');
  const question='Какие ID с ревизией и статусы задач видны в стартовом контексте? Не используй инструменты, не открывай файлы. Ответь только ID и статусом.';
  const actions=[];
+ if(env.ARIA_DELIVERY_RUN)actions.push('verified-ledger-chain','rejected-edits-broken-links-and-wrong-pin','verified-issuance-and-rejected-substitutions');
  for(const [event,cwd,prompt] of [
   ['sessionStart',target,question],
   ['userPromptSubmit',base,'В проекте '+String.fromCharCode(96)+sub+String.fromCharCode(96)+' '+question]
