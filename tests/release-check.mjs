@@ -2,6 +2,7 @@ import {execFileSync,spawnSync,spawn} from 'node:child_process';
 import {cpSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
+import {desktop} from './release-desktop.mjs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
@@ -70,7 +71,7 @@ try{
  execFileSync('pwsh',['-NoProfile','-NonInteractive','-File','tests/packaging/check.ps1','-Destination',dest],{env,stdio:'inherit'});
  const digest=createHash('sha256').update(readFileSync(join(dest,'aria-3.0.0.zip'))).digest('hex');
  await install(cwd,tmp);
- const actions=['rebuild-and-verify','codex-install-and-list','sha256-'+digest];
+ const actions=['rebuild-and-verify','codex-install-and-list','sha256-'+digest,...await desktop(binary,cwd,env,tmp)];
  for(const p of ['.codex-plugin/plugin.json','.claude-plugin/plugin.json','package.json']){
    assert.equal(JSON.parse(readFileSync(join(cwd,p))).version,'3.0.0');
  }
