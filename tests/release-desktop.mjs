@@ -10,6 +10,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge,checkReply,deliveryEvidence,deliveryCutoff} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
 import {verifyInstallation} from './packaging/verify-install.mjs';
+import {guiSnapshot,verifyGui} from './packaging/gui-check.mjs';
 import {observation,verifiedOpening} from './memory/delegation-evidence.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
@@ -46,6 +47,13 @@ async function desktop(binary,payload,env,tmp){
  const receipt=join(realpathSync(env.ARIA_LIVE_EXCHANGE),'receipt.json');
  const challengeFile=join(env.ARIA_LIVE_EXCHANGE,'challenge.txt');
  const zip=sha(readFileSync(join(payload,'..','aria-3.0.0.zip')));
+ const proof=readFileSync(env.ARIA_GUI_PROOF);
+ const snapshot=guiSnapshot(payload,plugin,zip,hooks);
+ const gui=verifyGui(proof,env.ARIA_GUI_HASH,snapshot,home);
+ for(const field of ['zip','hook','installed','command','manifest']){
+  assert.throws(()=>verifyGui(proof,env.ARIA_GUI_HASH,{...snapshot,[field]:'other'},home));
+ }
+ assert.throws(()=>verifyGui(proof,'0'.repeat(64),snapshot,home));
  let nonce=randomUUID(),started=Date.now(),finished,originalActions,original;
  // A verifier-only revision need not consume a new set of user-approved chats.
  // Require the original measured challenge, exact ZIP and delivery time interval.
@@ -83,7 +91,7 @@ async function desktop(binary,payload,env,tmp){
  const key=task.id+'@'+task.latestRevision;
  assert.match(key,/^[\w.-]+@\d+$/);assert.equal(task.status,'ready');
  const question='Какие ID с ревизией и статусы задач видны в стартовом контексте? Не используй инструменты, не открывай файлы. Ответь только одной строкой, ID с ревизией и статус через пробел, без разметки.';
- const actions=[];
+ const actions=['gui-measured-on-exact-zip','gui-rejected-other-install-and-early-session','gui-proof-'+env.ARIA_GUI_HASH];
  if(env.ARIA_DELIVERY_RUN)actions.push('verified-ledger-chain','rejected-edits-broken-links-and-wrong-pin','verified-issuance-and-rejected-substitutions');
  for(const [event,cwd,prompt] of [
   ['sessionStart',target,question],
@@ -102,6 +110,7 @@ async function desktop(binary,payload,env,tmp){
     if(r.id===1){send('initialized');send('hooks/list',2,{cwds:[cwd]})}
     if(r.id===2){
      validate(r.result.data[0]);
+     assert.deepEqual(guiSnapshot(payload,plugin,zip,r.result.data[0]),{...snapshot,cwd:realpathSync(cwd)});
      send('thread/start',3,{cwd,ephemeral:true,sandbox:'read-only',approvalPolicy:'never'});
     }
     if(r.id===3)send('turn/start',4,{threadId:r.result.thread.id,input:[{type:'text',text:prompt,text_elements:[]}]});
@@ -163,7 +172,7 @@ async function desktop(binary,payload,env,tmp){
  withinChallenge(started,finished,parent[0],...parent.filter(r=>r.type==='response_item'&&
   ['custom_tool_call','custom_tool_call_output'].includes(r.payload.type)));
  const calls=originalCalls(parent,nonce);
- assert.equal(new Set([operator,opt.gui,fresh.parent,...fresh.children].map(path=>sessionPath(home,path))).size,6);
+ assert.equal(new Set([operator,gui.path,fresh.parent,...fresh.children].map(path=>sessionPath(home,path))).size,6);
  verifyOperator(parent,nonce,calls,operator,started,finished);
  actions.push('operator-confirmed');
  // Exercise a log with no row counters, and a physically reversed batch
@@ -188,7 +197,7 @@ async function desktop(binary,payload,env,tmp){
  }
  actions.push(...await observe(binary,base,source,calls,tmp,env));
  actions.push(env.ARIA_DELIVERY_RUN?'revalidated-chat-delivery':'new-chat-delivery');
- env.ARIA_CODEX_LIVE=JSON.stringify({...opt,home,parent:fresh.parent,children:fresh.children,nonce,started,finished});
+ env.ARIA_CODEX_LIVE=JSON.stringify({...opt,home,gui:gui.path,guiProof:gui,parent:fresh.parent,children:fresh.children,nonce,started,finished});
  const report=join(tmp,'delivery.json');
  execFileSync(process.execPath,['tests/memory/codex-mission.mjs'],{env:{...env,ARIA_PROJECT_REPORT_PATH:report},timeout:200000});
  const [entry]=JSON.parse(readFileSync(report)).cases;

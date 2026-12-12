@@ -36,7 +36,7 @@ const env=process.env;
 // Opt in by naming the local transcript files explicitly. Never scan
 // the user's history or publish transcripts, project IDs or prompt text.
 function appEvidence(input) {
-  const {parent,children,plugin,hooks,home,gui,nonce,started,finished}=JSON.parse(input);
+  const {parent,children,plugin,hooks,home,gui,guiProof,nonce,started,finished}=JSON.parse(input);
   assert.equal(realpathSync(home),realpathSync(env.CODEX_HOME));
   for(const name of ['codex-memory.mjs','codex-hooks.json','memory.mjs']){
     const relative='skills/using-aria/scripts/'+name;
@@ -69,6 +69,7 @@ function appEvidence(input) {
   assert.equal(handler.matcher,'^mcp__codex_app__create_thread$');
   assert.ok(!handler.command.includes('--delegate'));
   const ordinary=read(gui);
+  assert.equal(ordinary.fingerprint,guiProof.fingerprint);
   const regular=ordinary.find(r=>r.type==='session_meta').payload;
   assert.notEqual(regular.id,origin);
   assert.equal(regular.originator,meta.originator);
@@ -78,6 +79,16 @@ function appEvidence(input) {
   const start=chat.findIndex(i=>i.role==='developer' && i.content?.[0]?.text?.startsWith('A.R.I.A 3.0.0 / automatic memory.mjs context.'));
   const user=chat.slice(0,start).findLastIndex(i=>i.role==='user' && i.content?.[0]?.text);
   assert.ok(user>=0 && start>user && answer>start);
+  const originalQuestion=chat[user].content[0].text.trim();
+  assert.equal(originalQuestion,guiProof.prompt);
+  const hook=inventory.hooks.find(h=>h.eventName==='userPromptSubmit');
+  const replay=spawnSync(hook.command,{shell:true,cwd:regular.cwd,encoding:'utf8',timeout:12000,
+    input:JSON.stringify({hook_event_name:'UserPromptSubmit',cwd:regular.cwd,prompt:originalQuestion}),
+    env:{...process.env,CODEX_HOME:home,PLUGIN_ROOT:plugin}});
+  assert.equal(replay.status,0);
+  const actualContext=JSON.parse(replay.stdout).hookSpecificOutput;
+  assert.equal(actualContext.hookEventName,'UserPromptSubmit');
+  assert.equal(chat[start].content[0].text.trim(),actualContext.additionalContext.trim());
   assert.ok(!chat.slice(0,answer).some(i=>i.type.includes('call')));
   const recovered=chat[start].content[0].text.trim().match(/\ntask ([\w.-]+@\d+) stale$/);
   assert.ok(recovered && !chat[user].content[0].text.includes(recovered[1].split('@')[0]));

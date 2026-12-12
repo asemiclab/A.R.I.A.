@@ -91,7 +91,7 @@
     {
       "id": "desktop",
       "argv": ["node","tests/release-desktop.mjs"],
-      "files": ["tests/release-desktop.mjs","tests/packaging/verify-install.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs","tests/memory/delegation-evidence.mjs","tests/memory/observe-pretool.mjs"],
+      "files": ["tests/release-desktop.mjs","tests/packaging/verify-install.mjs","tests/packaging/gui-check.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs","tests/memory/delegation-evidence.mjs","tests/memory/observe-pretool.mjs"],
       "timeoutMs": 900000,
       "cases": [
         {
