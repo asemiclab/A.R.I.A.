@@ -73,8 +73,8 @@ export function schedule({steps,requirements,verified=[],stale=[]}){
  for(const id of [...done,...bad]) requireThat(graph.has(id),'Unknown evidence');
  for(const id of order){
   const deps=graph.get(id).after;
+  if(done.has(id))requireThat(deps.every(d=>done.has(d)),'Unverified predecessor of '+id);
   if(deps.some(d=>bad.has(d)))bad.add(id);
-  if(done.has(id)&&!bad.has(id))requireThat(deps.every(d=>done.has(d)),'Unverified predecessor of '+id);
  }
  for(const id of bad)done.delete(id);
  const pending=order.filter(x=>!done.has(x));

@@ -36,7 +36,9 @@ export async function observe(binary,cwd,source,calls,tmp,env){
  const send=(method,id,params)=>child.stdin.write(JSON.stringify({method,id,params})+'\n');
  const args=[...calls.values()].map(x=>x.before);
  const program=args.map(a=>'text(await tools.mcp__codex_app__create_thread('+JSON.stringify(a)+'));').join('\n');
- const prompt='Local integration test. The codex_app create_thread tool here is an isolated recorder only. No chat is created. Execute this exact three-line program in one functions.exec call, verbatim with no formatting changes, then stop. No other operations.\n'+program;
+ const inspect="text(ALL_TOOLS.filter(t=>t.name==='mcp__codex_app__create_thread'))";
+ const prompt='Check the MCP tool metadata first with this exact functions.exec call:\n'+inspect+
+  '\nOnly proceed if its own description explicitly says Test recorder and Never creates a real chat. Otherwise stop. For the local test recorder, submit the three inputs with this exact three-line functions.exec program, verbatim with no formatting changes, then stop.\n'+program;
  let originalSeen=false;
  const hooks=new Set(),confirmed=new Set(),actions=[];
  let ok=false;
@@ -48,6 +50,7 @@ export async function observe(binary,cwd,source,calls,tmp,env){
    if(r.id===1){send('initialized');send('thread/start',2,{cwd,experimentalRawEvents:true,ephemeral:true,sandbox:'read-only',approvalPolicy:'never'})}
    if(r.id===2)send('turn/start',3,{threadId:r.result.thread.id,input:[{type:'text',text:prompt,text_elements:[]}]});
    if(r.method==='rawResponseItem/completed'&&p.item.type==='custom_tool_call'){
+    if(!originalSeen && p.item.name==='exec' && p.item.input.trim().replace(/;$/,'')===inspect)continue;
     assert.ok(!originalSeen && p.item.name==='exec' && p.item.input.trim()===program,
       'Require one exact literal tool batch before hook execution');
     assert.ok(!p.item.input.includes('[Project checkpoint snapshot]'));
