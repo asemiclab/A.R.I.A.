@@ -105,6 +105,10 @@ try {
         if ($path -ne 'package.json' -and (Get-FileHash -LiteralPath "$root/$path").Hash -ne $Matches[1]) {
             throw "Source differs from packaged bytes: $path"
         }
+        if ($path -match '^(LICENSE|skills/(executing-plans|subagent-driven-development)/scripts/[^./]+)$|\.(html|cjs|dot)$' -and
+            [IO.File]::ReadAllText("$out/$path").Contains("`r`n")) {
+            throw "Expected LF checkout for portable file: $path"
+        }
     }
     Write-Output "PASS $($entries.Count) files verified, two identical archives"
 } finally {

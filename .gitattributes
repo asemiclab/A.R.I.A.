@@ -12,6 +12,14 @@ hooks/session-start text eol=lf
 *.mjs text eol=lf
 *.ts text eol=lf
 
+# Preserve packaged bytes when Git for Windows enables core.autocrlf.
+LICENSE text eol=lf
+*.html text eol=lf
+*.cjs text eol=lf
+*.dot text eol=lf
+skills/executing-plans/scripts/* text eol=lf
+skills/subagent-driven-development/scripts/* text eol=lf
+
 # Explicitly mark binary files
 *.png binary
 *.jpg binary
