@@ -2,13 +2,14 @@ import {spawn,execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
-import {readFileSync,realpathSync,writeFileSync,mkdtempSync,rmSync,existsSync,statSync} from 'node:fs';
+import {readFileSync,realpathSync,writeFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge,checkReply,deliveryEvidence,deliveryCutoff} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
+import {observation,verifiedOpening} from './memory/delegation-evidence.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
 // Keep session text and local paths out of the acceptance review packet.
@@ -64,21 +65,17 @@ async function desktop(binary,payload,env,tmp){
   // Neither a previous verdict nor an exception identifies a challenge.
   // Read its immutable binding first, then verify the local copy and logs.
   assert.equal(measured.digest,find('zip').digest);
-  nonce=recordedChallenge(measured,zip);
+  nonce=recordedChallenge(measured,zip).nonce;
   assert.ok(originalActions.includes('challenge-'+nonce));
   assert.throws(()=>recordedChallenge({...measured,output:''},zip));
   assert.throws(()=>recordedChallenge({...measured,output:measured.output+'\n'+measured.output},zip));
   assert.throws(()=>recordedChallenge({...measured,verification:randomUUID()},zip));
   assert.throws(()=>recordedChallenge(measured,'0'.repeat(64)));
   assert.equal(readFileSync(challengeFile,'utf8'),nonce);
-  started=Date.parse(measured.started);
-  const created=statSync(challengeFile).birthtimeMs;
-  assert.ok(started<=created&&created<Date.parse(measured.finished));
-  started=created;
   console.log('Rechecking recorded App deliveries for identical ZIP',zip,env.ARIA_DELIVERY_RUN);
  }else{
   assert.ok(!existsSync(receipt));
-  const record=issueChallenge(env.ARIA_PROJECT_VERIFICATION_ID,env.ARIA_PROJECT_CANDIDATE_DIGEST,zip,nonce);
+  const record=issueChallenge(env.ARIA_PROJECT_VERIFICATION_ID,env.ARIA_PROJECT_CANDIDATE_DIGEST,zip,nonce,started);
   await new Promise((resolve,reject)=>process.stdout.write(record+'\n',error=>error?reject(error):resolve()));
   writeFileSync(challengeFile,nonce,{flag:'wx'});
  }
@@ -136,8 +133,15 @@ async function desktop(binary,payload,env,tmp){
  assert.equal(fresh.nonce,nonce);
  assert.equal(new Set(fresh.children).size,3);
  assert.equal(fresh.children.length,3);
+ const operator=sessionPath(home,env.ARIA_OPERATOR_LOG);
  if(original){
+  const witness=observation(home,operator,env.ARIA_DELIVERY_HASH,original,zip,bytes,opt.gui);
+  started=verifiedOpening(witness,env.ARIA_OPERATOR_EVIDENCE_HASH);
+  assert.throws(()=>verifiedOpening(witness,'0'.repeat(64)),/Different operator evidence/);
   finished=deliveryCutoff(original,home,fresh.children,sha(bytes));
+  assert.ok(started> Date.parse(original.started)&&started<finished);
+  assert.throws(()=>withinChallenge(started,finished,{timestamp:new Date(started-1).toISOString()}),/out of challenge/);
+  actions.push('verified-operator-evidence-pin','rejected-before-opening','replayed-from-'+started);
   const exit=Date.parse(original.finished);
   const gap=Math.floor((finished+exit)/2);
   assert.ok(gap>finished&&gap<exit);
@@ -161,7 +165,6 @@ async function desktop(binary,payload,env,tmp){
  withinChallenge(started,finished,parent[0],...parent.filter(r=>r.type==='response_item'&&
   ['custom_tool_call','custom_tool_call_output'].includes(r.payload.type)));
  const calls=originalCalls(parent,nonce);
- const operator=sessionPath(home,env.ARIA_OPERATOR_LOG);
  assert.equal(new Set([operator,opt.gui,fresh.parent,...fresh.children].map(path=>sessionPath(home,path))).size,6);
  verifyOperator(parent,nonce,calls,operator,started,finished);
  actions.push('operator-confirmed');

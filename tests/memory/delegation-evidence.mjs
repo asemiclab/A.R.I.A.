@@ -152,20 +152,51 @@ export function originalCheck(dir,name,pin){
 // Only the first invocation emits a challenge. Its stdout is captured by
 // runCheck in the hash-chained ledger even if a later transcript check fails.
 const prefix='ARIA-DESKTOP-CHALLENGE ';
-export function issueChallenge(verification,digest,zip,nonce){
+export function issueChallenge(verification,digest,zip,nonce,opened){
  assert.match(verification,/^[a-f0-9-]{36}$/);
  for(const hash of [digest,zip])assert.match(hash,/^[a-f0-9]{64}$/);
  assert.match(nonce,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
- return prefix+JSON.stringify({verification,digest,zip,nonce});
+ if(opened!==undefined)assert.ok(Number.isSafeInteger(opened)&&opened>0);
+ return prefix+JSON.stringify({verification,digest,zip,nonce,opened});
 }
 export function recordedChallenge(measurement,zip){
  assert.equal(measurement.id,'desktop');
  assert.deepEqual(measurement.argv,['node','tests/release-desktop.mjs']);
  const lines=measurement.output.split(/\r?\n/).filter(line=>line.startsWith(prefix));
  assert.equal(lines.length,1,'Need one original challenge in measured stdout');
- const {nonce}=JSON.parse(lines[0].slice(prefix.length));
- assert.equal(lines[0],issueChallenge(measurement.verification,measurement.digest,zip,nonce));
- return nonce;
+ const {nonce,opened}=JSON.parse(lines[0].slice(prefix.length));
+ assert.equal(lines[0],issueChallenge(measurement.verification,measurement.digest,zip,nonce,opened));
+ if(opened!==undefined)assert.ok(opened>=Date.parse(measurement.started)&&opened<Date.parse(measurement.finished));
+ return {nonce,opened};
+}
+
+// Older successful challenges lack an issuance clock. Require a second
+// operator-supplied pin over the original observation and session evidence.
+// The first *observation* of the measured nonce precedes approval and is
+// strictly more conservative than opening the window at process start.
+// Do not use any timestamps from the exchange directory.
+export function observation(home,operator,originalHash,original,zip,receipt,gui){
+ const {nonce,opened}=recordedChallenge(original,zip);
+ const lines=readFileSync(sessionPath(home,operator),'utf8').trim().split('\n');
+ const seen=lines.findIndex(line=>line.includes(nonce)&&line.includes('"custom_tool_call_output"')&&
+  (()=>{const r=JSON.parse(line);return r.type==='response_item'&&r.payload.type==='custom_tool_call_output'&&
+   Array.isArray(r.payload.output)&&r.payload.output.some(item=>item.type==='input_text'&&item.text===nonce)})());
+ assert.ok(seen>0,'Missing operator observation of the emitted nonce');
+ const at=Date.parse(JSON.parse(lines[seen]).timestamp);
+ const end=Date.parse(original.finished);
+ assert.ok(at>=(opened??Date.parse(original.started))&&at<end);
+ const live=JSON.parse(receipt);
+ assert.equal(live.nonce,nonce);
+ const logs=[gui,live.parent,...live.children].map(path=>sessionRows(home,path).fingerprint);
+ const span=lines.slice(seen).filter(line=>Date.parse(JSON.parse(line).timestamp)<=end);
+ const pin=hash({originalHash,nonce,zip,at,span,receipt:receipt.toString('utf8'),logs});
+ return {at,pin};
+}
+
+export function verifiedOpening(witness,pin){
+ assert.match(pin,/^[a-f0-9]{64}$/);
+ assert.equal(witness.pin,pin,'Different operator evidence');
+ return witness.at;
 }
 
 // Inspect just the approval in the explicitly supplied operator log locally.
