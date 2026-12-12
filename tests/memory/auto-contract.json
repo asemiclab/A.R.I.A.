@@ -1,9 +1,9 @@
 {
-  "task": "AUTO-221",
+  "task": "AUTO-231",
   "requirements": [
     {
       "id": "BOOT",
-      "expected": "Codex SessionStart finds project memory and checks current task evidence, decisions, stale, empty and corrupt states. Only explicitly named local subprojects on prompt submission. Never change project state.",
+      "expected": "Check startup and prompt recovery. On local create_thread for a bound project, pass only fresh compact status, never record prose. Skip unrelated targets and unsafe or ambiguous paths. Never write project files.",
       "files": [
         ".codex-plugin/plugin.json",
         "skills/using-aria/scripts/codex-hooks.json",
@@ -16,7 +16,7 @@
     },
     {
       "id": "LIVE",
-      "expected": "Three fresh Codex App chats use installed hooks without naming the plugin.",
+      "expected": "A normal chat and delegated Codex App chats receive the relevant IDs before tool use without naming the plugin.",
       "files": [
         "README.md"
       ],

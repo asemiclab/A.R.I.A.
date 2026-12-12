@@ -48,13 +48,68 @@ function hook(cwd,prompt,env={}) {
   assert.equal(info.hookEventName,event);
   return info.additionalContext;
 }
+function delegate(p, changes={}, extra={}, args=[]) {
+  const tool_input={prompt:'Продолжи в `проект 1`.',title:'Delivery',
+    target:{type:'project',projectId:'local-example',environment:{type:'local'}},...changes};
+  const input={hook_event_name:'PreToolUse',cwd:p.parent,tool_name:'mcp__codex_app__create_thread',tool_input,...extra};
+  const result=spawnSync(process.execPath,[join(plugin,'skills/using-aria/scripts/codex-memory.mjs'),
+    '--delegate','local-example',p.parent,...args],{cwd:p.parent,input:JSON.stringify(input),encoding:'utf8',timeout:15000});
+  assert.equal(result.status,0,result.stderr||String(result.error));
+  if (!result.stdout.trim()) return null;
+  const out=JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(out.hookEventName,'PreToolUse');
+  if (out.updatedInput) {
+    assert.equal(out.permissionDecision,'allow');
+    assert.deepEqual({...out.updatedInput,prompt:tool_input.prompt},tool_input);
+    assert.ok(out.updatedInput.prompt.startsWith(tool_input.prompt));
+  }
+  return out;
+}
+
+test('delegation passes fresh IDs to the correct local project, preserves arguments and checks evidence again',t=>{
+  const p=project(t); p.seed();
+  const before=()=>readdirSync(p.dir).map(name=>readFileSync(join(p.dir,name),'utf8'));
+  const original=before();
+  const first=delegate(p,{}, {},[cli]);
+  assert.ok(first?.updatedInput,'Missing delegated snapshot');
+  const text=first.updatedInput.prompt;
+  assert.match(text,/T73@1 ready/);
+  assert.match(text,/DR7@1 active/);
+  assert.doesNotMatch(text,/PRIVATE_|CSV|owner|memory\.mjs|A\.R\.I\.A/i);
+  assert.ok(!text.includes(p.parent));
+  assert.equal(delegate(p,{prompt:text}),null);
+  writeFileSync(p.spec,'changed');
+  assert.match(delegate(p).updatedInput.prompt,/T73@1 stale/);
+  assert.deepEqual(before(),original);
+  writeFileSync(join(p.dir,'00000001.json'),'PRIVATE_CORRUPT');
+  const error=delegate(p);
+  assert.match(error.updatedInput.prompt,/unavailable/);
+  assert.doesNotMatch(error.updatedInput.prompt,/T73|DR7|PRIVATE_/);
+});
+
+test('delegation ignores unrelated tools, foreign targets, missing journals and ambiguous paths',t=>{
+  const p=project(t);
+  assert.equal(delegate(p),null);
+  p.seed();
+  for(const extra of [{tool_name:'mcp__other__create_thread'},{cwd:p.root},{hook_event_name:'PostToolUse'}])
+    assert.equal(delegate(p,{},extra),null);
+  for(const target of [{type:'projectless'},{type:'project',projectId:'other',environment:{type:'local'}},
+    {type:'project',projectId:'local-example',environment:{type:'worktree'}}])
+    assert.equal(delegate(p,{target}),null);
+  const other=join(p.parent,'other');mkdirSync(other);execFileSync('git',['init','-q'],{cwd:other});
+  for(const prompt of ['Continue','`../проект 1`','`проект 1` or `other`'])
+    assert.equal(delegate(p,{prompt}),null);
+  symlinkSync(p.root,join(p.parent,'linked'),'junction');
+  assert.equal(delegate(p,{prompt:'`linked`'}),null);
+});
+
 test('startup invokes installed memory on a subdirectory, filters prose and leaves evidence untouched',t=>{
   const p=project(t); p.seed();
   const sub=join(p.root,'nested'); mkdirSync(sub);
   const before=()=>readdirSync(p.dir).map(name=>readFileSync(join(p.dir,name),'utf8'));
   const original=before();
   const context=hook(sub,undefined,{GIT_DIR:p.parent});
-  for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/2\.3\.0/]) assert.match(context,re);
+  for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/2\.3\.1/]) assert.match(context,re);
   assert.doesNotMatch(context,/PRIVATE_|CSV/);
   assert.deepEqual(before(),original);
   assert.equal(hook(p.root,'Continue'), '');
