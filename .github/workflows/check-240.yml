@@ -1,0 +1,64 @@
+name: Verify ARIA 2.4.0 candidate
+on:
+  push:
+    branches: [verify-240-0b20061]
+permissions:
+  contents: read
+env:
+  CANDIDATE: 0b20061b688bf14a0411812e3c278795692bd344
+  BASE: b1a9c8e3def8b3eff0b92d141ad4ae73dc5de604
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the two Windows inputs and the Git tree
+        run: |
+          echo '45be78ef6ad40321c57e1340b5c48b99ccbc6e6f86f30ff8b1608966a874a5f0  aria-2.4.0.bundle' | sha256sum -c -
+          echo 'cc9f8d0366e222d27c3b808f31b66dea9587039b804475dcb024370ec6882244  aria-2.4.0.zip' | sha256sum -c -
+          cp aria-2.4.0.zip "$RUNNER_TEMP/windows.zip"
+          git bundle verify aria-2.4.0.bundle
+          git bundle unbundle aria-2.4.0.bundle
+          git merge-base --is-ancestor "$BASE" "$CANDIDATE"
+          git switch --detach "$CANDIDATE"
+          git diff --check "$BASE" HEAD
+          test -z "$(git status --porcelain)"
+      - name: Verify local marketplace and memory
+        run: |
+          bash tests/codex/test-marketplace-manifest.sh
+          node --test tests/memory/*.test.mjs
+          node tests/memory/mission.mjs
+      - name: Compare packaged paths, modes and bytes
+        run: |
+          pwsh -NoProfile -File scripts/package-local.ps1
+          python3 - "$RUNNER_TEMP/windows.zip" dist/aria-2.4.0.zip <<'PY'
+          import sys, zipfile
+          def payload(filename):
+              with zipfile.ZipFile(filename) as z:
+                  assert len(z.namelist()) == len(set(z.namelist())) == 110
+                  return {e.filename:(e.external_attr>>16,z.read(e)) for e in z.infolist()}
+          assert payload(sys.argv[1]) == payload(sys.argv[2])
+          print('All paths, permissions and bytes match')
+          PY
+  candidate:
+    needs: linux
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create only the validated candidate branch
+        run: |
+          echo '45be78ef6ad40321c57e1340b5c48b99ccbc6e6f86f30ff8b1608966a874a5f0  aria-2.4.0.bundle' | sha256sum -c -
+          git bundle unbundle aria-2.4.0.bundle
+          git merge-base --is-ancestor "$BASE" "$CANDIDATE"
+          git push origin "$CANDIDATE:refs/heads/candidate/2.4.0"
