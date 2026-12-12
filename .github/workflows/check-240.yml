@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 env:
-  CANDIDATE: f122000ff78036b4c16905fee4ba438a755a2dee
+  CANDIDATE: 60b8dce7420c99332ca8c699c3126586cdac984c
   BASE: b1a9c8e3def8b3eff0b92d141ad4ae73dc5de604
 jobs:
   linux:
@@ -22,8 +22,8 @@ jobs:
           node-version: 22
       - name: Verify the two Windows inputs and the Git tree
         run: |
-          echo '04c96230ec75fe2aecea2d9926306cad8fb68e802b44bbd4325acc307bf306bf  aria-2.4.0.bundle' | sha256sum -c -
-          echo '5046d137afe8ad66877b529d3d84c3cb3a56a5dcd2c48e03dc64f6338172a9f4  aria-2.4.0.zip' | sha256sum -c -
+          echo '76b12e2299521b4af14821ef0b61785bb853f25a1455b85108654f6f524432da  aria-2.4.0.bundle' | sha256sum -c -
+          echo '032289c5192cfa3ce07caed0a24571f058f2236a0fdccd89c08a679799dba99a  aria-2.4.0.zip' | sha256sum -c -
           cp aria-2.4.0.zip "$RUNNER_TEMP/windows.zip"
           git bundle verify aria-2.4.0.bundle
           git bundle unbundle aria-2.4.0.bundle
@@ -59,7 +59,7 @@ jobs:
           fetch-depth: 0
       - name: Create only the validated candidate branch
         run: |
-          echo '04c96230ec75fe2aecea2d9926306cad8fb68e802b44bbd4325acc307bf306bf  aria-2.4.0.bundle' | sha256sum -c -
+          echo '76b12e2299521b4af14821ef0b61785bb853f25a1455b85108654f6f524432da  aria-2.4.0.bundle' | sha256sum -c -
           git bundle unbundle aria-2.4.0.bundle
           git merge-base --is-ancestor "$BASE" "$CANDIDATE"
           git push origin "$CANDIDATE:refs/heads/candidate/2.4.0"
