@@ -74,8 +74,10 @@ function summary(root,compact=false) {
 }
 
 function checkedContext(target,exact,compact=false) {
+  if (stat(join(target,'.git'))?.isSymbolicLink()) return;
   const root=gitRoot(target);
   if (!root || (exact && relative(root,target)!=='')) return;
+  if (stat(join(root,'.git'))?.isSymbolicLink()) return;
   let dir=root;
   for(const part of ['docs','aria','memory']) {
     dir=join(dir,part);

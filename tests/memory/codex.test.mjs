@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -113,6 +113,18 @@ test('delegation ignores unrelated tools, foreign targets, missing journals and 
     assert.equal(delegate(p,{prompt}),null);
   symlinkSync(p.root,join(p.parent,'linked'),'junction');
   assert.equal(delegate(p,{prompt:'`linked`'}),null);
+});
+
+test('direct workspace accepts an ordinary Git root but skips a linked .git',t=>{
+  const p=project(t); p.seed();
+  const direct={...p,parent:p.root};
+  assert.match(delegate(direct,{prompt:'Continue'}).updatedInput.prompt,/T73@1 ready/);
+  const dir=join(p.root,'.git'),other=join(p.parent,'repo-meta');
+  renameSync(dir,other);
+  symlinkSync(other,dir,'junction');
+  assert.equal(delegate(direct,{prompt:'Continue'}),null);
+  assert.equal(delegate(p),null);
+  assert.equal(hook(p.root),'');
 });
 
 test('one valid child does not excuse an unsafe or unresolved alternative',t=>{
