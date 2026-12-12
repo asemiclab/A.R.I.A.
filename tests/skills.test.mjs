@@ -19,7 +19,11 @@ test('the installed catalog is complete and unambiguous',()=>{
 for(const [i,id] of ids.entries()) test('routing '+id,async()=>{
   const {route}=await import('../skills/using-aria/scripts/guide.mjs');
   const [ru,en,miss]=prompts[i];
-  for(const s of [ru,en])assert.equal(route(s).skill,id,s);
+  for(const s of [ru,en]){
+    const result=route(s);
+    assert.equal(result.skill,id,s);
+    assert.equal(result.authorization,false,s);
+  }
   assert.notEqual(route(miss).skill,id);
 });
 test('negative instructions suppress side effects and irrelevant work',async()=>{
@@ -28,6 +32,9 @@ test('negative instructions suppress side effects and irrelevant work',async()=>
  assert.equal(route('Only explain, do not edit or publish').readOnly,true);
  assert.equal(route('translate a sentence').skill,null);
  assert.equal(route('Do not delegate. Explain the issue.').skill,null);
+ for(const s of ['publish this now','Просто поясни','Заверши ветку, ничего не меняй','Delegate the change']){
+  assert.equal(route(s).authorization,false);
+ }
 });
 test('plan rejects cycles, omissions, aliases, empty scope and duplicate IDs',async()=>{
  const {schedule}=await import('../skills/using-aria/scripts/guide.mjs');
@@ -49,11 +56,20 @@ test('plan rejects cycles, omissions, aliases, empty scope and duplicate IDs',as
 test('diagnosis counts observed actions, never infers missing usage or discloses payloads',async()=>{
  const {diagnose}=await import('../skills/using-aria/scripts/guide.mjs');
  const item={type:'item.completed',item:{type:'command_execution',command:'SECRET_42',exit_code:1}};
- const rows=[item,item,{type:'turn.completed',usage:{input_tokens:123,cached_input_tokens:10,output_tokens:4}},{type:'turn.failed'}];
+ const start={type:'turn.started'};
+ const completed={type:'turn.completed',usage:{input_tokens:123,cached_input_tokens:10,output_tokens:4}};
+ const rows=[start,item,item,completed,start,{type:'turn.failed'},start];
  const result=diagnose(rows);
+ assert.equal(result.actions,2);assert.equal(result.turns,2);assert.equal(result.unclosed,1);
  assert.equal(result.repeats,1);assert.equal(result.failedActions,2);
  assert.equal(result.knownTokens,127);assert.equal(result.completeUsage,false);
  assert.equal(diagnose([]).knownTokens,null);assert.doesNotMatch(JSON.stringify(result),/SECRET/);
+ const mcp={type:'item.completed',item:{type:'mcp_tool_call',tool:'search',server:'local',arguments:{query:'SECRET'},status:'completed'}};
+ assert.deepEqual(diagnose([start,mcp,mcp,completed]),{
+  actions:2,failedActions:0,repeats:1,turns:1,unclosed:0,knownTokens:127,completeUsage:true
+ });
+ assert.equal(diagnose([start,completed,start]).completeUsage,false);
+ assert.equal(diagnose([start,{type:'turn.completed'}]).completeUsage,false);
 });
 test('control test rejects false green, wrong failure and still-broken code',async()=>{
  const {discriminate}=await import('../skills/using-aria/scripts/guide.mjs');
@@ -63,5 +79,5 @@ test('control test rejects false green, wrong failure and still-broken code',asy
 });
 test('public command runs outside the plugin root',()=>{
  const text=execFileSync(process.execPath,['skills/using-aria/scripts/guide.mjs','route'],{cwd:root,input:'{"prompt":"debug the parser"}',encoding:'utf8'});
- assert.equal(JSON.parse(text).skill,'systematic-debugging');
+ assert.deepEqual(JSON.parse(text),{skill:'systematic-debugging',readOnly:false,authorization:false});
 });
