@@ -13,21 +13,22 @@ const stat = path => lstatSync(path,{throwIfNoEntry:false});
 // Inspect only explicit directories within the workspace. Do not follow junctions,
 // scan siblings, or select a parent repo for a prompt naming some other folder.
 function childProject(cwd, prompt) {
-  const roots = new Set();
-  const candidates = [...prompt.matchAll(/`([^`\r\n]{1,1024})`/g)];
-  if (candidates.length > 12) return;
-  for (const [,name] of candidates) {
-    if (/^(?:\\\\|\/\/)|[\0<>|*?]/.test(name) || name.split(/[\\/]/).includes('..')) continue;
-    const rel = relative(cwd,resolve(cwd,name));
-    if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith('..'+sep)) continue;
-    let path=cwd;
-    for (const part of rel.split(sep)) {
-      path=join(path,part);
-      if (!stat(path)?.isDirectory()) { path=null; break; }
-    }
-    if (path && stat(join(path,'.git'))) roots.add(path);
+  // Reject ambiguous input before filtering. Otherwise an unsafe second path
+  // could silently disappear and leave a seemingly unambiguous first choice.
+  const parts=prompt.split('`');
+  if(parts.length!==3) return;
+  const name=parts[1];
+  if (!name || name.length>1024 || /^(?:[\\/]{2})|[\0\r\n<>|*?]/.test(name) ||
+      name.split(/[\\/]/).includes('..')) return;
+  const rel=relative(cwd,resolve(cwd,name));
+  if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith('..'+sep)) return;
+  let path=cwd;
+  for (const part of rel.split(sep)) {
+    path=join(path,part);
+    if (!stat(path)?.isDirectory()) return;
   }
-  if (roots.size===1) return [...roots][0];
+  const git=stat(join(path,'.git'));
+  if(git && !git.isSymbolicLink()) return path;
 }
 
 function gitRoot(cwd) {

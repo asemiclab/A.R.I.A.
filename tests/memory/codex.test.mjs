@@ -26,6 +26,14 @@ function project(t) {
   return {parent,root,dir,spec,seed,run};
 }
 
+// Include evidence, new directories and Git metadata, not just journal records.
+function snapshot(root) {
+  return readdirSync(root,{recursive:true,withFileTypes:true}).map(entry=>{
+    const file=join(entry.parentPath||entry.path,entry.name);
+    return [file,entry.isFile()?readFileSync(file).toString('base64'):null];
+  }).sort(([a],[b])=>a.localeCompare(b));
+}
+
 // Exercise the shipped registration and command, including paths containing spaces.
 function hook(cwd,prompt,env={}) {
   const event = prompt === undefined ? 'SessionStart' : 'UserPromptSubmit';
@@ -68,7 +76,7 @@ function delegate(p, changes={}, extra={}, args=[]) {
 
 test('delegation passes fresh IDs to the correct local project, preserves arguments and checks evidence again',t=>{
   const p=project(t); p.seed();
-  const before=()=>readdirSync(p.dir).map(name=>readFileSync(join(p.dir,name),'utf8'));
+  const before=()=>snapshot(p.parent);
   const original=before();
   const first=delegate(p,{}, {},[cli]);
   assert.ok(first?.updatedInput,'Missing delegated snapshot');
@@ -78,11 +86,15 @@ test('delegation passes fresh IDs to the correct local project, preserves argume
   assert.doesNotMatch(text,/PRIVATE_|CSV|owner|memory\.mjs|A\.R\.I\.A/i);
   assert.ok(!text.includes(p.parent));
   assert.equal(delegate(p,{prompt:text}),null);
-  writeFileSync(p.spec,'changed');
-  assert.match(delegate(p).updatedInput.prompt,/T73@1 stale/);
   assert.deepEqual(before(),original);
+  writeFileSync(p.spec,'changed');
+  const changed=before();
+  assert.match(delegate(p).updatedInput.prompt,/T73@1 stale/);
+  assert.deepEqual(before(),changed);
   writeFileSync(join(p.dir,'00000001.json'),'PRIVATE_CORRUPT');
+  const corrupt=before();
   const error=delegate(p);
+  assert.deepEqual(before(),corrupt);
   assert.match(error.updatedInput.prompt,/unavailable/);
   assert.doesNotMatch(error.updatedInput.prompt,/T73|DR7|PRIVATE_/);
 });
@@ -103,10 +115,22 @@ test('delegation ignores unrelated tools, foreign targets, missing journals and 
   assert.equal(delegate(p,{prompt:'`linked`'}),null);
 });
 
+test('one valid child does not excuse an unsafe or unresolved alternative',t=>{
+  const p=project(t); p.seed();
+  symlinkSync(p.root,join(p.parent,'linked'),'junction');
+  const before=snapshot(p.root);
+  for(const name of ['../outside','linked','missing',p.parent,'//host/share','too?bad']){
+    const prompt='`проект 1` or `'+name+'`';
+    assert.equal(delegate(p,{prompt}),null,name);
+    assert.equal(hook(p.parent,prompt),'',name);
+  }
+  assert.deepEqual(snapshot(p.root),before);
+});
+
 test('startup invokes installed memory on a subdirectory, filters prose and leaves evidence untouched',t=>{
   const p=project(t); p.seed();
   const sub=join(p.root,'nested'); mkdirSync(sub);
-  const before=()=>readdirSync(p.dir).map(name=>readFileSync(join(p.dir,name),'utf8'));
+  const before=()=>snapshot(p.parent);
   const original=before();
   const context=hook(sub,undefined,{GIT_DIR:p.parent});
   for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/2\.3\.1/]) assert.match(context,re);
