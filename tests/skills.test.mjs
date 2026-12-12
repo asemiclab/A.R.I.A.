@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {tmpdir} from 'node:os';
 const ids=["brainstorming","writing-plans","executing-plans","test-driven-development","systematic-debugging","verification-before-completion","requesting-code-review","receiving-code-review","subagent-driven-development","dispatching-parallel-agents","using-git-worktrees","finishing-a-development-branch","writing-skills","diagnosing-aria","using-aria"];
 const prompts=[["Проработай варианты и уточни требования","Explore options for a new app","объясни термин"],["Составь план разработки","Build a plan for the migration","обсуди идею"],["Выполни план по шагам","Execute the implementation plan","планируй релиз"],["Напиши тесты до реализации","Drive this change with TDD","покажи статус"],["Разберись почему падает импорт","Debug an intermittent timeout","проведи ревью"],["Проверь готовность к приёмке","Verify completion of this task","уточни требования"],["Запроси независимое ревью","Request a code review","исправь ошибку"],["Разбери замечания ревьюера","Evaluate reviewer feedback","настрой ветку"],["Делегируй задачу исполнителю","Delegate one isolated change","разбери замечания"],["Распредели работу параллельно","Dispatch parallel tasks","проверь результат"],["Создай изолированное рабочее дерево Git","Prepare a worktree","опиши решение"],["Заверши ветку перед слиянием","Finish the branch","создай тест"],["Создай навык для импорта","Author a new skill","диагностика сессии"],["Диагностика сессии и расход токенов","Diagnose this session","продолжи работу"],["На чём остановились","Resume this project","составь план"]];
 const root=new URL('../',import.meta.url);
@@ -77,7 +79,23 @@ test('control test rejects false green, wrong failure and still-broken code',asy
  assert.ok(discriminate(e).sensitive);
  for(const bad of [{baseline:{status:'pass'}},{mutant:{status:'fail',cause:'timeout'}},{candidate:{status:'skipped'}},{mutant:{status:'pass'}}])assert.equal(discriminate({...e,...bad}).sensitive,false);
 });
-test('public command runs outside the plugin root',()=>{
- const text=execFileSync(process.execPath,['skills/using-aria/scripts/guide.mjs','route'],{cwd:root,input:'{"prompt":"debug the parser"}',encoding:'utf8'});
- assert.deepEqual(JSON.parse(text),{skill:'systematic-debugging',readOnly:false,authorization:false});
+test('all four public commands parse stdin outside the plugin root',()=>{
+ const file=fileURLToPath(new URL('skills/using-aria/scripts/guide.mjs',root));
+ const cli=(cmd,data)=>JSON.parse(execFileSync(process.execPath,[file,cmd],{
+  cwd:tmpdir(),input:typeof data==='string'?data:JSON.stringify(data),encoding:'utf8'
+ }));
+ assert.deepEqual(cli('route',{prompt:'debug the parser'}),{skill:'systematic-debugging',readOnly:false,authorization:false});
+ const step=(id,after=[])=>({id,after,covers:[id],scope:[id],proof:'check output'});
+ const plan={requirements:['A','B'],steps:[step('A'),step('B',['A'])]};
+ assert.deepEqual(cli('schedule',plan),{order:['A','B'],batch:['A'],collisions:[],invalidated:[],blocked:['B'],complete:false});
+ assert.deepEqual(cli('schedule',{...plan,verified:['A']}).batch,['B']);
+ const failure={status:'fail',cause:'empty'};
+ const probe={caseId:'zero',check:'abc',baseline:failure,candidate:{status:'pass'},mutant:failure,expectedFailure:'empty'};
+ assert.deepEqual(cli('control',probe),{sensitive:true,missing:[]});
+ assert.deepEqual(cli('control',{...probe,mutant:{status:'pass'}}),{sensitive:false,missing:['detects']});
+ const rows=[{type:'turn.started'},{type:'item.completed',item:{type:'command_execution',exit_code:1,command:'PRIVATE'}},
+  {type:'turn.completed',usage:{input_tokens:17,output_tokens:3}},{type:'turn.started'}];
+ assert.deepEqual(cli('diagnose',rows.map(row=>JSON.stringify(row)).join('\r\n')),{
+  actions:1,failedActions:1,repeats:0,turns:1,unclosed:1,knownTokens:20,completeUsage:false
+ });
 });
