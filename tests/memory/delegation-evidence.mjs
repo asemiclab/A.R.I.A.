@@ -3,6 +3,17 @@ import {readFileSync,readdirSync,lstatSync,realpathSync} from 'node:fs';
 import {join,basename,sep} from 'node:path';
 import {hash} from '../../skills/verification-before-completion/scripts/contract.mjs';
 
+// Only physical JSONL order counts. Some Desktop versions include ordinal
+// metadata and some do not. Retain object identity through every filter.
+function inOrder(rows,...events){
+ let previous=-1;
+ for(const event of events){
+  const index=rows.indexOf(event);
+  assert.ok(index>previous,'Unexpected transcript order');
+  previous=index;
+ }
+}
+
 export function sessionPath(home,file){
  const root=join(realpathSync(home),'sessions');
  assert.equal(realpathSync(root),root);
@@ -116,8 +127,9 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
  // identifier. Bind that name to one creation result, its actual session ID,
  // the entire prompt containing the nonce, and all three authorized requests.
  const parentId=rows.find(r=>r.type==='session_meta').payload.id;
- const events=lines.filter(line=>line.includes('"item_completed"')&&line.includes('"codex_app"')).map(line=>JSON.parse(line))
-  .filter(r=>inside(r)&&r.type==='event_msg'&&r.payload.item?.server==='codex_app'&&r.payload.item.status==='completed');
+ const operatorRows=lines.filter(line=>line.includes('send_user_message_question_reply')||
+  (line.includes('"item_completed"')&&line.includes('"codex_app"'))).map(line=>JSON.parse(line));
+ const events=operatorRows.filter(r=>inside(r)&&r.type==='event_msg'&&r.payload.item?.server==='codex_app'&&r.payload.item.status==='completed');
  const owners=events.filter(r=>r.payload.item.tool==='create_thread'&&JSON.parse(r.payload.item.result.content[0].text).threadId===parentId);
  assert.equal(owners.length,1);
  const args=owners[0].payload.item.arguments;
@@ -136,7 +148,7 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
  const relay=events.filter(r=>r.payload.item.tool==='send_message_to_thread'&&r.payload.item.arguments.threadId===parentId&&
   r.payload.item.arguments.prompt.includes(nonce)&&confirmation.includes(input(r.payload.item.arguments.prompt)));
  assert.equal(relay.length,1);
- const approved=lines.filter(line=>line.includes('send_user_message_question_reply')).map(line=>JSON.parse(line)).filter(r=>{
+ const approved=operatorRows.filter(r=>{
   if(!inside(r)||r.type!=='response_item'||r.payload.role!=='user')return false;
   const m=r.payload.content[0]?.text?.trim().match(/^<send_user_message_question_reply>\s*([\s\S]+)\s*<\/send_user_message_question_reply>$/);
   if(!m)return false;
@@ -149,8 +161,10 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
  });
  assert.equal(approved.length,1,'Missing direct operator approval for these three local chats');
  const source=rows.find(r=>r.payload.type==='custom_tool_call'&&r.payload.input.includes(nonce)&&r.payload.input.includes('tools.mcp__codex_app__create_thread('));
- assert.ok(inside(source)&&relayed[0].ordinal<source.ordinal);
- assert.ok(approved[0].ordinal<owners[0].ordinal&&owners[0].ordinal<relay[0].ordinal);
+ assert.ok(inside(source));
+ inOrder(rows,initial[0],relayed[0],source);
+ inOrder(operatorRows,approved[0],owners[0],relay[0]);
+ assert.throws(()=>inOrder(operatorRows,owners[0],approved[0],relay[0]),/Unexpected transcript order/);
  assert.ok(Date.parse(approved[0].timestamp)<=Date.parse(initial[0].timestamp)&&Date.parse(initial[0].timestamp)<=Date.parse(relayed[0].timestamp));
 }
 // Fail closed on any other sender grammar. The App tool code is untrusted:
@@ -182,7 +196,7 @@ export function originalCalls(rows,nonce){
    r.payload.item.tool==='create_thread'&&r.payload.item.status==='completed'&&JSON.parse(r.payload.item.result.content[0].text).threadId===id);
   assert.equal(events.length,1);
   const event=events[0];
-  assert.ok(event.ordinal>src.ordinal && event.ordinal<output[0].ordinal);
+  inOrder(rows,src,event,output[0]);
   const applied=event.payload.item.arguments;
   const before=original[index];
   assert.deepEqual({...applied,prompt:applied.prompt.split('\n\n[Project checkpoint snapshot]\n')[0]},before);

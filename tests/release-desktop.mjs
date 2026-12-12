@@ -137,6 +137,13 @@ async function desktop(binary,payload,env,tmp){
  assert.equal(new Set([operator,opt.gui,fresh.parent,...fresh.children].map(path=>sessionPath(home,path))).size,6);
  verifyOperator(parent,nonce,calls,operator,started,finished);
  actions.push('operator-confirmed');
+ // Exercise a log with no row counters, and a physically reversed batch
+ // with the original counters left intact. Only the former is valid.
+ const bare=parent.map(({ordinal,...row})=>row);
+ assert.deepEqual(originalCalls(bare,nonce),calls);
+ verifyOperator(bare,nonce,calls,operator,started,finished);
+ assert.throws(()=>originalCalls([...parent].reverse(),nonce),/Unexpected transcript order/);
+ actions.push('checked-physical-order-without-ordinals','rejected-reversed-call-sequence');
  for(const path of fresh.children){
   const rows=load(path);
   assert.ok(Date.parse(rows[0].timestamp)>=started && Date.parse(rows[0].timestamp)<=finished);
