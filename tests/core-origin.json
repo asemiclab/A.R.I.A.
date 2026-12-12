@@ -1,0 +1,152 @@
+[
+  {
+    "p": "scripts/package-local.ps1",
+    "sha": "35bb381acfa0719a12583d31f40c54805ce39f7b",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "skills/using-aria/references/project-memory.md",
+    "sha": "93bcd57fad3f42be2ba946eb834f98c426afe3f3",
+    "comm": "ed3180f"
+  },
+  {
+    "p": "skills/using-aria/scripts/actor.mjs",
+    "sha": "33a6cf58f7277e9149779fd552c09d27baf50baa",
+    "comm": "b1a9c8e"
+  },
+  {
+    "p": "skills/using-aria/scripts/codex-hooks.json",
+    "sha": "31f91c37b13a9bc88c78e9a64e2810b9f48a49c9",
+    "comm": "b1a9c8e"
+  },
+  {
+    "p": "skills/using-aria/scripts/codex-memory.mjs",
+    "sha": "bbec09933ecbcf16cdb3045af9eedb7c867634e6",
+    "comm": "b1a9c8e"
+  },
+  {
+    "p": "skills/using-aria/scripts/coordination.mjs",
+    "sha": "08693858e56c975d745f61c49c0baa87c0e3d50b",
+    "comm": "b1a9c8e"
+  },
+  {
+    "p": "skills/using-aria/scripts/decisions.mjs",
+    "sha": "1489b5b3b4c3cae9ae0a1168edaa6ed30af5bdb6",
+    "comm": "ed3180f"
+  },
+  {
+    "p": "skills/using-aria/scripts/memory-store.mjs",
+    "sha": "89a303d5baef4861c29ba03d3a070c4c789020cb",
+    "comm": "ed3180f"
+  },
+  {
+    "p": "skills/using-aria/scripts/memory.mjs",
+    "sha": "29175a86ccd30c96af730a48c7d69dc0b1f6abda",
+    "comm": "ed3180f"
+  },
+  {
+    "p": "skills/using-aria/scripts/tasks.mjs",
+    "sha": "33958c94980eec54eead31e21363505f6e4cbaea",
+    "comm": "ed3180f"
+  },
+  {
+    "p": "skills/verification-before-completion/references/acceptance.md",
+    "sha": "ec99bb2a53a49f8144c9ad886036b7f8fd1222cf",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "skills/verification-before-completion/scripts/acceptance.mjs",
+    "sha": "02fec710ee412036da99fc03c7308d4152c036ad",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "skills/verification-before-completion/scripts/checks.mjs",
+    "sha": "229b6007ee188c6ae5d23f5d14a4c84c1f352030",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "skills/verification-before-completion/scripts/contract.mjs",
+    "sha": "2feb419e1c33c082257e76db6d71469a18458378",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "skills/verification-before-completion/scripts/reviewer.mjs",
+    "sha": "9fad08d305b09e505c3e70bd87ba0e0e21a1d685",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "skills/verification-before-completion/scripts/snapshot.mjs",
+    "sha": "8c8f3213401f78088203ebf05c1eb0a5c8a9b498",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "skills/verification-before-completion/scripts/workflow.mjs",
+    "sha": "eed26492bc96d3dac16102449df0eb49f5b84ce9",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "tests/acceptance/integration.test.mjs",
+    "sha": "0ad8e3f51cd00fc4ab733768e98d25e6ade54c95",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "tests/acceptance/live-codex.mjs",
+    "sha": "9a3677f016f4c3b071abe186ea7b66bc22d533c9",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "tests/acceptance/reviewer.test.mjs",
+    "sha": "2080809ad70f95c2bd86f19cddb36ed4c02f70cb",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "tests/acceptance/snapshot.test.mjs",
+    "sha": "9681a2ed534bce30bf43e7974e192bfa3eeee9f5",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "tests/acceptance/workflow.test.mjs",
+    "sha": "3209f2fa35c602ed70cbee337a63753119174699",
+    "comm": "26ed5f0"
+  },
+  {
+    "p": "tests/memory/codex-mission.mjs",
+    "sha": "27b9b65bd96b0079cb702bcbad4e4aec05511d0f",
+    "comm": "b1a9c8e"
+  },
+  {
+    "p": "tests/memory/codex.test.mjs",
+    "sha": "8194eedf955827f7707d975081718fcc05a1f125",
+    "comm": "b1a9c8e"
+  },
+  {
+    "p": "tests/memory/decisions.test.mjs",
+    "sha": "f61239fe3990c44b59c18a6b6830b563d9799086",
+    "comm": "ed3180f"
+  },
+  {
+    "p": "tests/memory/mission.mjs",
+    "sha": "903ddb9aee630c552a7b95f3b521ab55be82aa9b",
+    "comm": "ed3180f"
+  },
+  {
+    "p": "tests/memory/p2-mission.mjs",
+    "sha": "65d1a427641bd3cf546abd80d4b6d74ab9bb6a81",
+    "comm": "b1a9c8e"
+  },
+  {
+    "p": "tests/memory/p2.test.mjs",
+    "sha": "dcd61c3092afbe45bb7b4e9a7d43bb3b11c0851a",
+    "comm": "b1a9c8e"
+  },
+  {
+    "p": "tests/memory/store.test.mjs",
+    "sha": "851f0861558eb3d1634d04feb391ec76f401f314",
+    "comm": "ed3180f"
+  },
+  {
+    "p": "tests/memory/tasks.test.mjs",
+    "sha": "24e5a3de5aa0924bc5ff06aab9183638096a214e",
+    "comm": "ed3180f"
+  }
+]

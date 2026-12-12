@@ -1,0 +1,10 @@
+{
+  "name": "aria",
+  "version": "3.0.0",
+  "description": "Plan changes, detect conflicts and verify evidence before accepting work in a Git project.",
+  "author": {
+    "name": "Asemic Lab"
+  },
+  "license": "Apache-2.0",
+  "skills": "./skills/"
+}

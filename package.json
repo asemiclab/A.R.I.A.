@@ -1,0 +1,14 @@
+{
+  "name": "aria",
+  "version": "3.0.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "test": "node --test tests/skills.test.mjs tests/upgrade.test.mjs tests/acceptance/*.test.mjs tests/memory/*.test.mjs",
+    "package": "pwsh -NoProfile -File scripts/package-local.ps1"
+  }
+}

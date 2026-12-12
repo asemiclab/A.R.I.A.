@@ -1,0 +1,20 @@
+{
+  "name": "aria-dev",
+  "interface": {
+    "displayName": "Asemic Lab · ARIA"
+  },
+  "plugins": [
+    {
+      "name": "aria",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

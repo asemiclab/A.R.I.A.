@@ -1,0 +1,51 @@
+{
+  "task": "GUIDE-300",
+  "requirements": [
+    {
+      "id": "GUIDE",
+      "expected": "Provide an independent catalog of 15 local skill entry points, advisory routing for the Russian and English sample requests, no write authorization, a static dependency scheduler with scope collisions and stale propagation, a test sensitivity check and aggregate diagnosis of Codex exec events. Scheduling operates on supplied data, not live files. It must reject incomplete plans, cyclic prerequisites and invalid verification IDs. No certification of agent performance is claimed by this check.",
+      "files": [
+        "skills/using-aria/scripts/guide.mjs",
+        "skills/using-aria/references/guide.md",
+        "skills/brainstorming/SKILL.md",
+        "skills/writing-plans/SKILL.md",
+        "skills/executing-plans/SKILL.md",
+        "skills/test-driven-development/SKILL.md",
+        "skills/systematic-debugging/SKILL.md",
+        "skills/verification-before-completion/SKILL.md",
+        "skills/requesting-code-review/SKILL.md",
+        "skills/receiving-code-review/SKILL.md",
+        "skills/subagent-driven-development/SKILL.md",
+        "skills/dispatching-parallel-agents/SKILL.md",
+        "skills/using-git-worktrees/SKILL.md",
+        "skills/finishing-a-development-branch/SKILL.md",
+        "skills/writing-skills/SKILL.md",
+        "skills/diagnosing-aria/SKILL.md",
+        "skills/using-aria/SKILL.md"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "guide",
+      "argv": [
+        "node",
+        "tests/guide-check.mjs"
+      ],
+      "files": [
+        "tests/skills.test.mjs",
+        "tests/guide-check.mjs"
+      ],
+      "cases": [
+        {
+          "id": "behaviour",
+          "requirement": "GUIDE",
+          "expected": "pass",
+          "actions": [
+            "node-test"
+          ]
+        }
+      ]
+    }
+  ]
+}

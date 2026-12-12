@@ -1,0 +1,24 @@
+{
+  "name": "aria",
+  "version": "3.0.0",
+  "description": "Plan changes, detect conflicts and verify evidence before accepting work in a Git project.",
+  "author": {
+    "name": "Asemic Lab"
+  },
+  "license": "Apache-2.0",
+  "skills": "./skills/",
+  "hooks": "./skills/using-aria/scripts/codex-hooks.json",
+  "interface": {
+    "displayName": "ARIA",
+    "developerName": "Asemic Lab",
+    "shortDescription": "Project decisions, test evidence and independent review",
+    "category": "Developer Tools",
+    "brandColor": "#08695B",
+    "composerIcon": "./assets/mark.svg",
+    "logo": "./assets/mark.svg",
+    "defaultPrompt": [
+      "Check which project decisions apply and whether the last checkpoint is still usable.",
+      "Find missing evidence for this change before we merge."
+    ]
+  }
+}
