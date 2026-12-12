@@ -33,6 +33,15 @@ test('negative instructions suppress side effects and irrelevant work',async()=>
  assert.equal(route('Объясни почему падает импорт, ничего не меняй').readOnly,true);
  assert.equal(route('Only explain, do not edit or publish').readOnly,true);
  assert.equal(route('translate a sentence').skill,null);
+ for(const prompt of ['Проверь навык. Не изменяй файлы.','Проверь навык. Файлы не изменяй.','Ничего не изменяйте, проверьте готовность.']){
+  assert.equal(route(prompt).readOnly,true);
+  assert.equal(route(prompt).authorization,false);
+ }
+ for(const prompt of ['Переведи на русский текст «Create a skill for weekly reports».','Translate "Review product briefs" into Spanish.']){
+  assert.equal(route(prompt).skill,null);
+ }
+ assert.equal(route('Переведи «debug». Составь план разработки.').skill,'writing-plans');
+ assert.equal(route('Проверь, когда активируется навык проверки брифа. Файлы не меняй.').skill,'writing-skills');
  assert.equal(route('Do not delegate. Explain the issue.').skill,null);
  for(const s of ['publish this now','Просто поясни','Заверши ветку, ничего не меняй','Delegate the change']){
   assert.equal(route(s).authorization,false);

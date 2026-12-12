@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 
 const routes=[
  ['diagnosing-aria',/диагностик\p{L}* сесси|расход токен|diagnose (?:this |the )?session|session cost/iu],
- ['writing-skills',/(?:создай|разработай|напиши|проверь).{0,20}навык|(?:write|author|create|improve) (?:a |an |new )*skill/iu],
+ ['writing-skills',/(?:создай|разработай|напиши|проверь).{0,48}навык|(?:write|author|create|improve) (?:a |an |new )*skill/iu],
  ['receiving-code-review',/замечани\p{L}* ревью|reviewer feedback|review comments|ответь на ревью/iu],
  ['requesting-code-review',/запроси.{0,30}ревью|независимое ревью|request .{0,15}review|review (?:the |this )?(?:pr|code)|проведи ревью/iu],
  ['using-git-worktrees',/worktree|рабочее дерево|изолируй ветку/iu],
@@ -22,8 +22,9 @@ const routes=[
 
 export function route(prompt){
  if(typeof prompt!=='string'||!prompt.trim()) throw Error('Provide a task');
- const readOnly=/не меняй|без (?:изменений|правок)|только (?:провер|объяс|анализ)|read.only|only explain|do not (?:edit|change|write)|no edits/iu.test(prompt);
- const clauses=prompt.split(/[.!?;\n]/u).filter(s=>!/(?:do not|don't|never|не)\s+(?:delegate|делегир|publish|публикуй|merge|отправляй)/iu.test(s));
+ const readOnly=/не\s+(?:из)?меняй|без (?:изменений|правок)|только (?:провер|объяс|анализ)|read.only|only explain|do not (?:edit|change|write)|no edits/iu.test(prompt);
+ const intent=prompt.replace(/((?:переведи(?:те)?|translate)\s+[^.!?;\n«“"]{0,64})(?:«[^»]*»|“[^”]*”|"[^"]*")/giu,'$1');
+ const clauses=intent.split(/[.!?;\n]/u).filter(s=>!/(?:do not|don't|never|не)\s+(?:delegate|делегир|publish|публикуй|merge|отправляй)/iu.test(s));
  const selected=routes.find(([,re])=>clauses.some(s=>re.test(s)));
  return {skill:selected?.[0]??null, readOnly, authorization:false};
 }
