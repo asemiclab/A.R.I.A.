@@ -17,7 +17,14 @@ const stat = path => lstatSync(path,{throwIfNoEntry:false});
 function binding(workspace,action='--status',id) {
   const home=process.env.CODEX_HOME || join(homedir(),'.codex');
   if(!isAbsolute(home)) throw new Error('CODEX_HOME must be absolute');
-  const dir=join(home,'aria-projects');
+  // Resolve the profile before comparing, including junctions in its parents.
+  const profile=realpathSync.native(home);
+  const dir=join(profile,'aria-projects');
+  for(const path of [profile,dir]){
+    const rel=relative(workspace,path);
+    if(!isAbsolute(rel) && rel!=='..' && !rel.startsWith('..'+sep))
+      throw new Error('CODEX_HOME must be outside the workspace');
+  }
   const key=createHash('sha256').update(workspace).digest('hex');
   const file=join(dir,key+'.json');
   const folder=stat(dir);

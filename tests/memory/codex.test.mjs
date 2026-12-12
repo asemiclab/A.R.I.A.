@@ -74,6 +74,22 @@ function delegate(p, changes={}, extra={}, args=[]) {
   return out;
 }
 
+test('binding refuses a profile inside its workspace, including through a junction',t=>{
+  const p=project(t); p.seed();
+  const home=join(p.root,'.codex');mkdirSync(home);
+  const link=join(p.parent,'alias');symlinkSync(home,link,'junction');
+  const orig=snapshot(p.root);
+  for(const path of [p.root,home,link]){
+    for(const args of [['--bind','inside'],['--unbind']]){
+      const r=spawnSync(process.execPath,[join(plugin,'skills/using-aria/scripts/codex-memory.mjs'),...args],
+        {env:{...process.env,CODEX_HOME:path},cwd:p.root,encoding:'utf8'});
+      assert.equal(r.status,1);
+      assert.match(r.stderr,/outside the workspace/);
+      assert.deepEqual(snapshot(p.root),orig);
+    }
+  }
+});
+
 test('plugin binding survives relocation and does not change the workspace or user hooks',t=>{
   const p=project(t); p.seed();
   const before=snapshot(p.parent);
