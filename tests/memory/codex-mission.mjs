@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -33,10 +33,10 @@ function checkPackage() {
   } finally { rmSync(out,{recursive:true,force:true}); }
 }
 const env=process.env;
-// Opt in by naming the four local transcript files explicitly. Never scan
+// Opt in by naming the local transcript files explicitly. Never scan
 // the user's history or publish transcripts, project IDs or prompt text.
 function appEvidence(input) {
-  const {parent,children,plugin}=JSON.parse(input);
+  const {parent,children,plugin,hooks,home,gui}=JSON.parse(input);
   const hash=content=>createHash('sha256').update(content).digest('hex');
   for(const name of ['codex-memory.mjs','codex-hooks.json','memory.mjs']){
     const relative='skills/using-aria/scripts/'+name;
@@ -44,7 +44,41 @@ function appEvidence(input) {
   }
   const read=path=>readFileSync(path,'utf8').trim().split('\n').map(line=>JSON.parse(line));
   const log=read(parent);
-  const origin=log.find(r=>r.type==='session_meta').payload.id;
+  const meta=log.find(r=>r.type==='session_meta').payload;
+  const origin=meta.id;
+  assert.equal(meta.originator,'Codex Desktop');
+  // hooks/list collected in the same profile and working folder. Reject any
+  // competing registration, including the former standalone --delegate.
+  const [inventory]=JSON.parse(readFileSync(hooks,'utf8')).result.data;
+  assert.equal(realpathSync(inventory.cwd),realpathSync(meta.cwd));
+  assert.deepEqual(inventory.errors,[]);
+  assert.ok(!existsSync(join(home,'hooks.json')));
+  const handlers=inventory.hooks.filter(h=>h.eventName==='preToolUse');
+  assert.equal(handlers.length,1);
+  const [handler]=handlers;
+  assert.equal(handler.source,'plugin');
+  assert.equal(handler.pluginId,'aria@aria-dev');
+  assert.equal(handler.trustStatus,'trusted');
+  assert.equal(handler.enabled,true);
+  assert.equal(handler.sourcePath,join(plugin,'skills/using-aria/scripts/codex-hooks.json'));
+  const [group]=JSON.parse(readFileSync(handler.sourcePath,'utf8')).hooks.PreToolUse;
+  assert.equal(handler.command,group.hooks[0].command);
+  assert.equal(handler.matcher,'^mcp__codex_app__create_thread$');
+  assert.ok(!handler.command.includes('--delegate'));
+  const ordinary=read(gui);
+  const regular=ordinary.find(r=>r.type==='session_meta').payload;
+  assert.equal(regular.originator,meta.originator);
+  assert.equal(regular.cwd,meta.cwd);
+  const chat=ordinary.filter(r=>r.type==='response_item').map(r=>r.payload);
+  const answer=chat.findIndex(i=>i.role==='assistant');
+  const start=chat.findIndex(i=>i.role==='developer' && i.content?.[0]?.text?.includes('automatic memory.mjs context'));
+  const user=chat.slice(0,start).findLastIndex(i=>i.role==='user' && i.content?.[0]?.text);
+  assert.ok(user>=0 && start>user && answer>start);
+  assert.ok(!chat.slice(0,answer).some(i=>i.type.includes('call')));
+  const recovered=chat[start].content[0].text.match(/task ([\w.-]+@\d+) stale/);
+  assert.ok(recovered && !chat[user].content[0].text.includes(recovered[1].split('@')[0]));
+  assert.doesNotMatch(chat[user].content[0].text,/aria|a\.r\.i\.a/i);
+  assert.ok(chat[answer].content[0].text.includes(recovered[1]) && chat[answer].content[0].text.includes('stale'));
   const calls=log.filter(r=>r.type==='event_msg' && r.payload.type==='item_completed')
     .map(r=>r.payload.item).filter(i=>i.type==='McpToolCall' && i.tool==='create_thread' &&
       i.server==='codex_app' && i.status==='completed' && i.arguments.target.environment.type==='local');
@@ -61,6 +95,15 @@ function appEvidence(input) {
     const match=block.match(/\n(?:task|decision) ([\w.-]+@\d+) (ready|stale|active)$/);
     assert.ok(match);
     const [,record,status]=match;
+    assert.ok(statSync(handler.sourcePath).mtimeMs<=Date.parse(rows[0].timestamp));
+    // Replay the original arguments through the only installed handler. The
+    // completed App call must have exactly the resulting arguments.
+    const request={hook_event_name:'PreToolUse',cwd:meta.cwd,tool_name:'mcp__codex_app__create_thread',
+      tool_input:{...call.arguments,prompt:original}};
+    const output=spawnSync(handler.command,{shell:true,cwd:meta.cwd,encoding:'utf8',
+      input:JSON.stringify(request),timeout:12000,env:{...process.env,CODEX_HOME:home,PLUGIN_ROOT:plugin}});
+    assert.equal(output.status,0);
+    assert.deepEqual(JSON.parse(output.stdout).hookSpecificOutput.updatedInput,call.arguments);
     const source=log.find(r=>r.type==='response_item' && r.payload.type==='custom_tool_call' &&
       r.payload.input.includes('mcp__codex_app__create_thread') && r.payload.input.includes(original));
     assert.ok(source && !source.payload.input.includes('[Project checkpoint snapshot]') &&
@@ -77,6 +120,7 @@ function appEvidence(input) {
     actions.push('codex-app-delivery-'+status+'-'+hash(readFileSync(path)).slice(0,12));
   }
   assert.equal(outcomes.size,3);
+  actions.push('codex-desktop-sole-trusted-plugin-replay','ordinary-user-prompt-before-tools');
   return actions;
 }
 const actions=['test-run'];
