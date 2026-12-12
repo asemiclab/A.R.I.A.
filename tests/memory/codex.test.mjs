@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +74,54 @@ function delegate(p, changes={}, extra={}, args=[]) {
   return out;
 }
 
+test('plugin binding survives relocation and does not change the workspace or user hooks',t=>{
+  const p=project(t); p.seed();
+  const before=snapshot(p.parent);
+  const home=mkdtempSync(join(tmpdir(),'codex профиль '));
+  t.after(()=>rmSync(home,{recursive:true,force:true}));
+  const hooks=join(home,'hooks.json');
+  writeFileSync(hooks,'{"hooks":{}}');
+  const config=json(json('.codex-plugin/plugin.json').hooks).hooks;
+  assert.equal(config.PreToolUse?.length,1);
+  const group=config.PreToolUse[0];
+  assert.equal(group.matcher,'^mcp__codex_app__create_thread$');
+  const cmd=group.hooks[0].command;
+  const env={...process.env,CODEX_HOME:home,PLUGIN_ROOT:plugin};
+  const target={type:'project',projectId:'local-example',environment:{type:'local'}};
+  function invoke(dest=target,prompt='`проект 1`',cwd=p.parent) {
+    const request={cwd,hook_event_name:'PreToolUse',tool_name:'mcp__codex_app__create_thread',
+      tool_input:{target:dest,prompt}};
+    const raw=execFileSync(cmd,{shell:true,env,cwd,input:JSON.stringify(request),encoding:'utf8'});
+    return raw.trim()?JSON.parse(raw).hookSpecificOutput.updatedInput.prompt:'';
+  }
+  function manage(...args) {
+    return spawnSync(process.execPath,[join(env.PLUGIN_ROOT,'skills/using-aria/scripts/codex-memory.mjs'),...args],
+      {env,cwd:p.parent,input:'',encoding:'utf8'});
+  }
+  assert.equal(invoke(),'');
+  assert.equal(manage('--status').stdout.trim(),'unbound');
+  assert.notEqual(manage('--bind','bad/path').status,0);
+  assert.equal(manage('--bind',target.projectId).status,0);
+  assert.equal(manage('--bind',target.projectId).status,0);
+  assert.notEqual(manage('--bind','other').status,0);
+  assert.equal(manage('--status').stdout.trim(),target.projectId);
+  assert.match(invoke(),/T73@1 ready/);
+  assert.equal(invoke({...target,projectId:'other'}),'');
+  assert.equal(invoke({...target,environment:{type:'remote'}}),'');
+  assert.equal(invoke(target,'`проект 1` or `../secret`'),'');
+  assert.equal(invoke(target,'Continue',p.root),'');
+  env.PLUGIN_ROOT=join(home,'plugin vNext');
+  for(const scripts of ['skills/using-aria/scripts','skills/verification-before-completion/scripts']){
+    cpSync(join(plugin,scripts),join(env.PLUGIN_ROOT,scripts),{recursive:true});
+  }
+  assert.match(invoke(),/DR7@1 active/);
+  assert.equal(manage('--unbind').status,0);
+  assert.equal(invoke(),'');
+  assert.equal(manage('--status').stdout.trim(),'unbound');
+  assert.equal(readFileSync(hooks,'utf8'),'{"hooks":{}}');
+  assert.deepEqual(snapshot(p.parent),before);
+});
+
 test('delegation passes fresh IDs to the correct local project, preserves arguments and checks evidence again',t=>{
   const p=project(t); p.seed();
   const before=()=>snapshot(p.parent);
@@ -145,7 +193,7 @@ test('startup invokes installed memory on a subdirectory, filters prose and leav
   const before=()=>snapshot(p.parent);
   const original=before();
   const context=hook(sub,undefined,{GIT_DIR:p.parent});
-  for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/2\.3\.1/]) assert.match(context,re);
+  for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/2\.4\.0/]) assert.match(context,re);
   assert.doesNotMatch(context,/PRIVATE_|CSV/);
   assert.deepEqual(before(),original);
   assert.equal(hook(p.root,'Continue'), '');

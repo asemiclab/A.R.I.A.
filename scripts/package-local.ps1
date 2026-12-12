@@ -61,7 +61,7 @@ if ($cm.name -cne 'aria-dev' -or $am.name -cne $cm.name -or
     throw 'Expected root-local marketplaces and no Codex fallback to Claude hooks'
 }
 $handlers = (Read-Manifest $codex.hooks.Substring(2)).hooks
-foreach ($event in 'SessionStart','UserPromptSubmit') {
+foreach ($event in 'SessionStart','UserPromptSubmit','PreToolUse') {
     if ($handlers.$event.Count -ne 1 -or $handlers.$event[0].hooks.Count -ne 1 -or
         $handlers.$event[0].hooks[0].command -cnotlike '*skills/using-aria/scripts/codex-memory.mjs*' -or
         -not $payload.ContainsKey('skills/using-aria/scripts/codex-memory.mjs')) {

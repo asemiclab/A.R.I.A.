@@ -63,7 +63,7 @@ assert_equal(
     "Codex manifest selects the dedicated memory hooks",
 )
 handlers = json.loads((repo_root / manifest["hooks"]).read_text(encoding="utf-8"))
-assert_equal(sorted(handlers["hooks"]), ["SessionStart", "UserPromptSubmit"], "Codex events")
+assert_equal(sorted(handlers["hooks"]), ["PreToolUse", "SessionStart", "UserPromptSubmit"], "Codex events")
 
 print("Codex marketplace manifest looks good")
 PY

@@ -1,0 +1,25 @@
+{
+  "task": "INSTALL-240",
+  "requirements": [
+    {
+      "id": "BIND",
+      "expected": "Ship a third Codex PreToolUse hook for local create_thread. An explicit per-workspace binding in the user profile survives plugin relocation. No per-version executable path, project writes or hooks.json edits. Unbound, mismatched, remote and ambiguous destinations get no project data. Allow status and removal. Preserve startup and prompt recovery. Document setup and migration.",
+      "files": [
+        ".codex-plugin/plugin.json",
+        "skills/using-aria/scripts/codex-hooks.json",
+        "skills/using-aria/scripts/codex-memory.mjs",
+        "skills/using-aria/references/project-memory.md",
+        "skills/using-aria/scripts/memory.mjs",
+        "scripts/package-local.ps1",
+        "scripts/local-package-files.txt",
+        "README.md"
+      ]
+    }
+  ],
+  "checks": [{
+    "id": "integration",
+    "argv": ["node","tests/memory/codex-mission.mjs"],
+    "files": ["tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs"],
+    "cases": [{"id":"runtime","requirement":"BIND","expected":"pass","actions":["test-run"]}]
+  }]
+}
