@@ -153,6 +153,19 @@ test('plugin binding survives relocation and does not change the workspace or us
   assert.equal(invoke(),'');
   assert.equal(manage('--status').stdout.trim(),'unbound');
   assert.equal(readFileSync(hooks,'utf8'),'{"hooks":{}}');
+  // The installed PreToolUse command must also support a workspace that is
+  // itself a Git repository, with no child path or legacy --delegate flag.
+  const rootCommand=([action,...args])=>execFileSync(process.execPath,[
+    join(env.PLUGIN_ROOT,'skills/using-aria/scripts/codex-memory.mjs'),action,...args
+  ],{cwd:p.root,env,encoding:'utf8'}).trim();
+  assert.equal(rootCommand(['--bind',target.projectId]),target.projectId);
+  const direct=invoke(target,'Continue',p.root);
+  assert.match(direct,/T73@1 ready/);
+  assert.match(direct,/DR7@1 active/);
+  assert.doesNotMatch(direct,/OTHER42|PRIVATE_/);
+  assert.equal(invoke({...target,projectId:'other'},'Continue',p.root),'');
+  assert.equal(rootCommand(['--unbind']),'unbound');
+  assert.equal(invoke(target,'Continue',p.root),'');
   assert.deepEqual(snapshot(p.parent),before);
 });
 
