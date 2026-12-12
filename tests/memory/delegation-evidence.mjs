@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,lstatSync,realpathSync} from 'node:fs';
 import {join,basename,sep} from 'node:path';
 import {hash} from '../../skills/verification-before-completion/scripts/contract.mjs';
+import {createHash} from 'node:crypto';
 
 // Only physical JSONL order counts. Some Desktop versions include ordinal
 // metadata and some do not. Retain object identity through every filter.
@@ -42,7 +43,9 @@ export function sessionPath(home,file){
 
 export function sessionRows(home,file){
  const path=sessionPath(home,file);
- const rows=readFileSync(path,'utf8').trim().split('\n').map(line=>JSON.parse(line));
+ const bytes=readFileSync(path);
+ const rows=bytes.toString('utf8').trim().split('\n').map(line=>JSON.parse(line));
+ Object.defineProperty(rows,'fingerprint',{value:createHash('sha256').update(bytes).digest('hex')});
  assert.equal(rows[0].type,'session_meta');
  assert.equal(rows.filter(row=>row.type==='session_meta').length,1);
  const meta=rows[0].payload;
@@ -60,6 +63,49 @@ export function withinChallenge(started,finished,...events){
   assert.ok(at>=previous&&at<=finished,'Event out of challenge order or window');
   previous=at;
  }
+}
+
+// Replay is limited to complete, successful original deliveries. A captured
+// nonce by itself (including one in a failed run) never authorizes reuse.
+export function deliveryEvidence(measured){
+ const result=measured.cases[0];
+ assert.ok(measured.code===0&&!measured.error&&result?.status==='passed'&&result.id==='delivery','Incomplete Desktop run');
+ const actions=result.actions;
+ assert.ok(actions.includes('new-chat-delivery')&&!actions.includes('revalidated-chat-delivery'));
+ const fingerprints=actions.filter(a=>/^codex-app-delivery-(ready|stale|active)-[a-f0-9]{12}$/.test(a));
+ assert.equal(fingerprints.length,3,'Missing original child hashes');
+ assert.equal(new Set(fingerprints.map(a=>a.split('-')[3])).size,3);
+ assert.equal(new Set(fingerprints.map(a=>a.split('-').at(-1))).size,3);
+ return actions;
+}
+
+// For old, successful ledgers without an explicit receipt time, the latest
+// first reply in the three *already pinned* sessions is a conservative upper
+// bound. All three replies existed by receipt in the original successful run.
+// Never infer a delivery cutoff from process exit or a mutable file time.
+export function deliveryCutoff(measured,home,children,receiptHash){
+ const actions=deliveryEvidence(measured);
+ const stamps=actions.filter(a=>a.startsWith('receipt-cutoff-'));
+ const hashes=actions.filter(a=>a.startsWith('receipt-sha256-'));
+ const expected=new Set(actions.filter(a=>a.startsWith('codex-app-delivery-')).map(a=>a.split('-').at(-1)));
+ const replies=children.map(file=>{
+  const rows=sessionRows(home,file);
+  assert.ok(expected.delete(rows.fingerprint.slice(0,12)),'Changed or duplicate session');
+  const first=rows.find(row=>row.type==='response_item'&&row.payload.role==='assistant');
+  assert.ok(first&&Number.isFinite(Date.parse(first.timestamp)));
+  return Date.parse(first.timestamp);
+ });
+ assert.equal(expected.size,0);
+ const lastReply=Math.max(...replies);
+ let cutoff=lastReply;
+ if(stamps.length||hashes.length){
+  assert.deepEqual(hashes,['receipt-sha256-'+receiptHash]);
+  assert.equal(stamps.length,1);
+  cutoff=Number(stamps[0].slice('receipt-cutoff-'.length));
+  assert.ok(Number.isSafeInteger(cutoff)&&lastReply<=cutoff);
+ }
+ assert.ok(cutoff>=Date.parse(measured.started)&&cutoff<Date.parse(measured.finished));
+ return cutoff;
 }
 
 // Read each event once, including all successors of the challenge. A second

@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import {originalCalls,sessionRows,withinChallenge,checkReply} from './delegation-evidence.mjs';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +38,6 @@ const env=process.env;
 function appEvidence(input) {
   const {parent,children,plugin,hooks,home,gui,nonce,started,finished}=JSON.parse(input);
   assert.equal(realpathSync(home),realpathSync(env.CODEX_HOME));
-  const hash=content=>createHash('sha256').update(content).digest('hex');
   for(const name of ['codex-memory.mjs','codex-hooks.json','memory.mjs']){
     const relative='skills/using-aria/scripts/'+name;
     assert.ok(readFileSync(join(plugin,relative)).equals(readFileSync(relative)));
@@ -147,7 +145,7 @@ function appEvidence(input) {
     assert.throws(()=>check(responses[receipt],late),/out of challenge/);
     validateReply(items[first],record,status);
     outcomes.add(status);
-    actions.push('codex-app-delivery-'+status+'-'+hash(readFileSync(path)).slice(0,12));
+    actions.push('codex-app-delivery-'+status+'-'+rows.fingerprint.slice(0,12));
   }
   assert.equal(outcomes.size,3);
   actions.push('exact-gui-and-child-record-status-pairs','rejected-negations-and-contradictory-replies');

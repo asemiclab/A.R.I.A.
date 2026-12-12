@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge,checkReply} from './memory/delegation-evidence.mjs';
+import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge,checkReply,deliveryEvidence,deliveryCutoff} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
@@ -47,7 +47,7 @@ async function desktop(binary,payload,env,tmp){
  const receipt=join(realpathSync(env.ARIA_LIVE_EXCHANGE),'receipt.json');
  const challengeFile=join(env.ARIA_LIVE_EXCHANGE,'challenge.txt');
  const zip=sha(readFileSync(join(payload,'..','aria-3.0.0.zip')));
- let nonce=randomUUID(),started=Date.now(),finished,originalActions;
+ let nonce=randomUUID(),started=Date.now(),finished,originalActions,original;
  // A verifier-only revision need not consume a new set of user-approved chats.
  // Require the original measured challenge, exact ZIP and delivery time interval.
  // Even here the native app-server test below must observe all 3 live hooks anew.
@@ -56,19 +56,24 @@ async function desktop(binary,payload,env,tmp){
   const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
   assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
   const measured=ledger.measurements.find(m=>m.id==='desktop');
-  originalActions=measured.cases[0]?.actions;
+  original=measured;
+  originalActions=deliveryEvidence(measured);
+  assert.throws(()=>deliveryEvidence({...measured,cases:[]}),/Incomplete Desktop run/);
+  const incomplete={...measured.cases[0],actions:originalActions.filter(a=>!a.startsWith('codex-app-delivery-'))};
+  assert.throws(()=>deliveryEvidence({...measured,cases:[incomplete]}),/Missing original child hashes/);
   // Neither a previous verdict nor an exception identifies a challenge.
   // Read its immutable binding first, then verify the local copy and logs.
   assert.equal(measured.digest,find('zip').digest);
   nonce=recordedChallenge(measured,zip);
+  assert.ok(originalActions.includes('challenge-'+nonce));
   assert.throws(()=>recordedChallenge({...measured,output:''},zip));
   assert.throws(()=>recordedChallenge({...measured,output:measured.output+'\n'+measured.output},zip));
   assert.throws(()=>recordedChallenge({...measured,verification:randomUUID()},zip));
   assert.throws(()=>recordedChallenge(measured,'0'.repeat(64)));
   assert.equal(readFileSync(challengeFile,'utf8'),nonce);
-  started=Date.parse(measured.started);finished=Date.parse(measured.finished);
+  started=Date.parse(measured.started);
   const created=statSync(challengeFile).birthtimeMs;
-  assert.ok(started<=created&&created<finished);
+  assert.ok(started<=created&&created<Date.parse(measured.finished));
   started=created;
   console.log('Rechecking recorded App deliveries for identical ZIP',zip,env.ARIA_DELIVERY_RUN);
  }else{
@@ -125,11 +130,32 @@ async function desktop(binary,payload,env,tmp){
  }
  actions.push('live-exact-replies-rejected-contradictions');
  for(let i=0;i<360&&!existsSync(receipt);i++)await delay(1000);
- const fresh=JSON.parse(readFileSync(receipt,'utf8'));
- finished??=Date.now();
+ const bytes=readFileSync(receipt);
+ const readAt=Date.now();
+ const fresh=JSON.parse(bytes);
  assert.equal(fresh.nonce,nonce);
  assert.equal(new Set(fresh.children).size,3);
  assert.equal(fresh.children.length,3);
+ if(original){
+  finished=deliveryCutoff(original,home,fresh.children,sha(bytes));
+  const exit=Date.parse(original.finished);
+  const gap=Math.floor((finished+exit)/2);
+  assert.ok(gap>finished&&gap<exit);
+  assert.throws(()=>withinChallenge(started,finished,{timestamp:new Date(gap).toISOString()}),/out of challenge/);
+  // Exercise explicit cutoff validation as well when the actual evidence
+  // predates the new fields. This copy is never used for the real verdict.
+  const sample=structuredClone(original);
+  sample.cases[0].actions=originalActions.filter(a=>!a.startsWith('receipt-'));
+  sample.cases[0].actions.push('receipt-cutoff-'+finished,'receipt-sha256-'+sha(bytes));
+  assert.equal(deliveryCutoff(sample,home,fresh.children,sha(bytes)),finished);
+  assert.throws(()=>deliveryCutoff(sample,home,fresh.children,'wrong-receipt'));
+  sample.cases[0].actions.push('receipt-cutoff-'+gap);
+  assert.throws(()=>deliveryCutoff(sample,home,fresh.children,sha(bytes)));
+  actions.push('pinned-complete-original-delivery','rejected-reply-before-process-exit-after-cutoff','replayed-until-'+finished);
+ }else{
+  finished=readAt;
+  actions.push('receipt-cutoff-'+finished,'receipt-sha256-'+sha(bytes));
+ }
  const load=file=>sessionRows(home,file);
  const parent=load(fresh.parent);
  withinChallenge(started,finished,parent[0],...parent.filter(r=>r.type==='response_item'&&
