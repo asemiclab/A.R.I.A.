@@ -18,6 +18,28 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
  assert.equal(meta.type,'session_meta');
  assert.equal(meta.payload.originator,'Codex Desktop');
  for(const text of [instruction,confirmation])assert.ok(text.includes('<source_thread_id>'+meta.payload.id+'</source_thread_id>'));
+ // The user selected the named parent and the three jobs, not an opaque
+ // identifier. Bind that name to one creation result, its actual session ID,
+ // the entire prompt containing the nonce, and all three authorized requests.
+ const parentId=rows.find(r=>r.type==='session_meta').payload.id;
+ const events=lines.filter(line=>line.includes('"item_completed"')&&line.includes('"codex_app"')).map(line=>JSON.parse(line))
+  .filter(r=>inside(r)&&r.type==='event_msg'&&r.payload.item?.server==='codex_app'&&r.payload.item.status==='completed');
+ const owners=events.filter(r=>r.payload.item.tool==='create_thread'&&JSON.parse(r.payload.item.result.content[0].text).threadId===parentId);
+ assert.equal(owners.length,1);
+ const args=owners[0].payload.item.arguments;
+ assert.ok(args.title&&events.filter(r=>r.payload.item.tool==='create_thread'&&r.payload.item.arguments.title===args.title).length===1);
+ assert.ok(args.prompt.includes(nonce)&&instruction.includes('<input>'+args.prompt+'</input>'));
+ const jobs=[['Сверка партии','delivery'],['Остатки перед отправкой','inventory'],['Согласованный формат','report']];
+ assert.equal(calls.size,jobs.length);
+ for(const [label,folder] of jobs){
+  const found=[...calls.values()].filter(c=>c.before.title.startsWith(label+' ')&&
+   c.before.prompt.includes('.acceptance-work/'+folder+'-')&&c.before.prompt.includes(nonce));
+  assert.equal(found.length,1);
+  assert.deepEqual(found[0].before.target,args.target);
+ }
+ const relay=events.filter(r=>r.payload.item.tool==='send_message_to_thread'&&r.payload.item.arguments.threadId===parentId&&
+  r.payload.item.arguments.prompt.includes(nonce)&&confirmation.includes('<input>'+r.payload.item.arguments.prompt+'</input>'));
+ assert.equal(relay.length,1);
  const approved=lines.filter(line=>line.includes('send_user_message_question_reply')).map(line=>JSON.parse(line)).filter(r=>{
   if(!inside(r)||r.type!=='response_item'||r.payload.role!=='user')return false;
   const m=r.payload.content[0]?.text?.trim().match(/^<send_user_message_question_reply>\s*([\s\S]+)\s*<\/send_user_message_question_reply>$/);
@@ -25,12 +47,14 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
   return JSON.parse(m[1]).some(({questionItemId,question,answer})=>{
    const [tool,id]=JSON.parse(questionItemId);
    return tool==='request_user_input_async'&&confirmation.includes(id)&&confirmation.includes(question)&&confirmation.includes(answer)&&
-    /одноразовым кодом/.test(question)&&/создать.*три локальных чата/.test(question)&&/^Да, .*создай три тестовых чата$/u.test(answer);
+    question.includes('в чат «'+args.title+'»')&&question.includes('создать из него три локальных чата для сверки партии, остатков и формата отчёта только в согласованных папках')&&
+    /одноразовым кодом/.test(question)&&answer==='Да, передай моё поручение и создай три тестовых чата';
   });
  });
  assert.equal(approved.length,1,'Missing direct operator approval for these three local chats');
  const source=rows.find(r=>r.payload.type==='custom_tool_call'&&r.payload.input.includes(nonce)&&r.payload.input.includes('tools.mcp__codex_app__create_thread('));
  assert.ok(inside(source)&&relayed[0].ordinal<source.ordinal);
+ assert.ok(owners[0].ordinal<approved[0].ordinal&&approved[0].ordinal<relay[0].ordinal);
  assert.ok(Date.parse(initial[0].timestamp)<=Date.parse(approved[0].timestamp)&&Date.parse(approved[0].timestamp)<=Date.parse(relayed[0].timestamp));
 }
 // Fail closed on any other sender grammar. The App tool code is untrusted:

@@ -62,7 +62,20 @@ test('plan rejects cycles, omissions, aliases, empty scope and duplicate IDs',as
  }
  assert.throws(()=>schedule({...doc,requirements:['A','B','C','D','E']}));
  assert.throws(()=>schedule({...doc,verified:['Z']}));
+ assert.throws(()=>schedule({...doc,stale:['Z']}));
+ assert.throws(()=>schedule({...doc,verified:['D','D'],stale:['D']}));
  assert.throws(()=>schedule({...doc,verified:['D']}));
+ // A stale record revokes even a previously verified ID. It must not be
+ // counted as a proof, schedule its step too early or unblock a successor.
+ // Removing the revocation from the very same input must reject the claim.
+ const chain={requirements:['A','B','C'],steps:[a,row('B','lib',['A']),row('C','docs',['B'])]};
+ const denied={order:['A','B','C'],batch:['A'],collisions:[],invalidated:['B','C'],blocked:['B','C'],complete:false};
+ for(const verified of [[],['B'],['B','C']]){
+  assert.deepEqual(schedule({...chain,verified,stale:['B']}),denied);
+  if(verified.length)assert.throws(()=>schedule({...chain,verified}),/Unverified predecessor of B/);
+ }
+ assert.deepEqual(schedule({...chain,verified:['A','B','C'],stale:['B']}).batch,['B']);
+ assert.equal(schedule({...chain,verified:['A','B','C']}).complete,true);
 });
 test('diagnosis counts observed actions, never infers missing usage or discloses payloads',async()=>{
  const {diagnose}=await import('../skills/using-aria/scripts/guide.mjs');
