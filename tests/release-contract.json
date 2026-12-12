@@ -1,0 +1,90 @@
+{
+  "task": "RELEASE-300",
+  "requirements": [
+    {
+      "id": "PACKAGE",
+      "expected": "Build an installable ARIA 3.0.0 ZIP twice, with 15 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. Scope is technical acceptance of the distribution. Desktop transcripts and comparative field trials are separate release evidence.",
+      "files": [
+        ".agents/plugins/marketplace.json",
+        ".claude-plugin/marketplace.json",
+        ".claude-plugin/plugin.json",
+        ".codex-plugin/plugin.json",
+        "NOTICE",
+        "README.md",
+        "assets/mark.svg",
+        "package.json",
+        "skills/brainstorming/SKILL.md",
+        "skills/diagnosing-aria/SKILL.md",
+        "skills/dispatching-parallel-agents/SKILL.md",
+        "skills/executing-plans/SKILL.md",
+        "skills/finishing-a-development-branch/SKILL.md",
+        "skills/receiving-code-review/SKILL.md",
+        "skills/requesting-code-review/SKILL.md",
+        "skills/subagent-driven-development/SKILL.md",
+        "skills/systematic-debugging/SKILL.md",
+        "skills/test-driven-development/SKILL.md",
+        "skills/using-aria/SKILL.md",
+        "skills/using-aria/references/guide.md",
+        "skills/using-aria/references/project-memory.md",
+        "skills/using-aria/scripts/actor.mjs",
+        "skills/using-aria/scripts/codex-hooks.json",
+        "skills/using-aria/scripts/codex-memory.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/using-aria/scripts/decisions.mjs",
+        "skills/using-aria/scripts/guide.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-git-worktrees/SKILL.md",
+        "skills/verification-before-completion/SKILL.md",
+        "skills/verification-before-completion/references/acceptance.md",
+        "skills/verification-before-completion/scripts/acceptance.mjs",
+        "skills/verification-before-completion/scripts/checks.mjs",
+        "skills/verification-before-completion/scripts/contract.mjs",
+        "skills/verification-before-completion/scripts/reviewer.mjs",
+        "skills/verification-before-completion/scripts/snapshot.mjs",
+        "skills/verification-before-completion/scripts/workflow.mjs",
+        "skills/writing-plans/SKILL.md",
+        "skills/writing-skills/SKILL.md"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "zip",
+      "argv": [
+        "node",
+        "tests/release-check.mjs"
+      ],
+      "files": [
+        "scripts/local-package-files.txt",
+        "scripts/package-local.ps1",
+        "tests/packaging/check.ps1",
+        "tests/release-check.mjs",
+        "tests/acceptance/integration.test.mjs",
+        "tests/acceptance/reviewer.test.mjs",
+        "tests/acceptance/snapshot.test.mjs",
+        "tests/acceptance/workflow.test.mjs",
+        "tests/memory/codex.test.mjs",
+        "tests/memory/decisions.test.mjs",
+        "tests/memory/p2.test.mjs",
+        "tests/memory/store.test.mjs",
+        "tests/memory/tasks.test.mjs",
+        "tests/skills.test.mjs",
+        "tests/upgrade.test.mjs"
+      ],
+      "timeoutMs": 360000,
+      "cases": [
+        {
+          "id": "installed",
+          "requirement": "PACKAGE",
+          "expected": "107",
+          "actions": [
+            "rebuild-and-verify",
+            "test-extracted-zip"
+          ]
+        }
+      ]
+    }
+  ]
+}

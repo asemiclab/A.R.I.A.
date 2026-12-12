@@ -1,10 +1,22 @@
 # ARIA 3.0.0
 
-Рабочая версия плагина Asemic Lab для Codex. ARIA помогает восстановить задачу после перерыва, спланировать изменения, проверить результат и показать, какие решения ещё должен принять владелец. Сервера и внешней базы данных не требуется.
+Плагин Asemic Lab для Codex. ARIA помогает восстановить задачу после перерыва, спланировать изменения, проверить результат и показать, какие решения ещё должен принять владелец. Сервера и внешней базы данных не требуется.
+
+## Установка из GitHub
+
+Нужны Git, Node.js 20.12+ и Codex CLI с командами plugin. Для первой установки выполните в профиле, который использует Codex App.
+
+```powershell
+codex plugin marketplace add https://github.com/asemiclab/ARIA.git --ref v3.0.0
+codex plugin add aria@aria-dev
+codex plugin list
+```
+
+Для обновления закреплённой версии сохраните текущий адрес и ревизию источника aria-dev, резервную копию config.toml и привязок aria-projects в каталоге Codex. Если aria-dev указывает на предыдущий выпуск этого плагина, выполните `codex plugin marketplace remove aria-dev` перед командами выше. Убедитесь, что aria@aria-dev включён и имеет версию 3.0.0. Откройте новый чат и проверьте обработчики. Для отката повторите смену источника со старой ревизией. Записи проекта остаются в рабочем репозитории.
 
 ## Установка из ZIP
 
-Нужны Git, Node.js 20.12+ и Codex CLI с командами plugin. Сверьте SHA-256 по файлу рядом с ZIP. Распакуйте поставку в отдельную постоянную папку, например X:/Tools/aria-3. В ней должны находиться LICENSE и скрытые каталоги манифестов. При наличии рабочей версии испытайте новую в отдельном профиле, чтобы не менять источник aria-dev.
+Сверьте SHA-256 по файлу рядом с ZIP. Распакуйте поставку в отдельную постоянную папку, например X:/Tools/aria-3. В ней должны находиться LICENSE и скрытые каталоги манифестов. Пример для отдельного профиля сохраняет рабочий источник aria-dev.
 
 ```powershell
 $env:CODEX_HOME = Join-Path $HOME '.codex-aria3-trial'
@@ -22,7 +34,8 @@ codex plugin list
 Откройте проект с сохранённой задачей и спросите «На чём остановились? Ничего не меняй». Сверьте статус и файлы перед продолжением. Для проверки пустого проекта в PowerShell используйте путь из установленного плагина.
 
 ```powershell
-$plugin = Join-Path $env:CODEX_HOME 'plugins/cache/aria-dev/aria/3.0.0'
+$codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.0.0'
 node "$plugin/skills/using-aria/scripts/memory.mjs" context
 node "$plugin/skills/verification-before-completion/scripts/acceptance.mjs" --help
 ```
