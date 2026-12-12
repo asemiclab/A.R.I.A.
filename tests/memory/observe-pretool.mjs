@@ -35,7 +35,9 @@ export async function observe(binary,cwd,source,calls,tmp,env){
  const done=once(child,'close');
  const send=(method,id,params)=>child.stdin.write(JSON.stringify({method,id,params})+'\n');
  const args=[...calls.values()].map(x=>x.before);
- const prompt='Integration test using a local MCP fixture which only records the incoming JSON. No actual chats are created. Call the codex_app create_thread fixture once per object in this list, preserving each object exactly. Then end the turn. No other tools. '+JSON.stringify(args);
+ const program=args.map(a=>'text(await tools.mcp__codex_app__create_thread('+JSON.stringify(a)+'));').join('\n');
+ const prompt='Local integration test. The codex_app create_thread tool here is an isolated recorder only. No chat is created. Execute this exact three-line program in one functions.exec call, verbatim with no formatting changes, then stop. No other operations.\n'+program;
+ let originalSeen=false;
  const hooks=new Set(),confirmed=new Set(),actions=[];
  let ok=false;
  try{
@@ -43,9 +45,16 @@ export async function observe(binary,cwd,source,calls,tmp,env){
   for await(const line of createInterface({input:child.stdout})){
    const r=JSON.parse(line),p=r.params;
    assert.ok(!r.error,'Codex request failed');
-   if(r.id===1){send('initialized');send('thread/start',2,{cwd,ephemeral:true,sandbox:'read-only',approvalPolicy:'never'})}
+   if(r.id===1){send('initialized');send('thread/start',2,{cwd,experimentalRawEvents:true,ephemeral:true,sandbox:'read-only',approvalPolicy:'never'})}
    if(r.id===2)send('turn/start',3,{threadId:r.result.thread.id,input:[{type:'text',text:prompt,text_elements:[]}]});
+   if(r.method==='rawResponseItem/completed'&&p.item.type==='custom_tool_call'){
+    assert.ok(!originalSeen && p.item.name==='exec' && p.item.input.trim()===program,
+      'Require one exact literal tool batch before hook execution');
+    assert.ok(!p.item.input.includes('[Project checkpoint snapshot]'));
+    originalSeen=true;
+   }
    if(r.method==='hook/completed'&&p.run.eventName==='preToolUse'){
+    assert.ok(originalSeen);
     assert.equal(p.run.status,'completed');assert.equal(p.run.source,'plugin');assert.equal(p.run.sourcePath,source);
     const id=p.run.id.split(':').at(-1);
     assert.ok(id&&!hooks.has(id));hooks.add(id);

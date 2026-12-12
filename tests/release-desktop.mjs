@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {originalCalls} from './memory/delegation-evidence.mjs';
+import {originalCalls,verifyOperator} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
@@ -53,11 +53,18 @@ async function desktop(binary,payload,env,tmp){
  // Even here the native app-server test below must observe all 3 live hooks anew.
  if(env.ARIA_DELIVERY_RUN){
   assert.match(env.ARIA_DELIVERY_RUN,/^\d{8}\.json$/);
-  const ledger=JSON.parse(readFileSync(join('.aria','acceptance','RELEASE-300',env.ARIA_DELIVERY_RUN))).event;
+  const ledgerPath=join('.aria','acceptance','RELEASE-300',env.ARIA_DELIVERY_RUN);
+  const ledger=JSON.parse(readFileSync(ledgerPath)).event;
   assert.equal(ledger.type,'checked');
   const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
   assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
   const measured=find('desktop');
+  const labels=measured.cases[0].actions;
+  assert.ok(!labels.includes('revalidated-chat-delivery'));
+  // The initial challenge predates the explicit new-chat-delivery label.
+  // Only the exact original checked event may use that legacy format.
+  assert.ok(labels.includes('new-chat-delivery')||
+   (env.ARIA_DELIVERY_RUN==='00000022.json' && sha(readFileSync(ledgerPath))==='3a9d106ee4c08c7a448576990ebe2945872e4753c54476157ad99f49d7343de6'));
   nonce=readFileSync(challengeFile,'utf8').trim();
   assert.ok(measured.cases[0].actions.includes('challenge-'+nonce));
   started=Date.parse(measured.started);finished=Date.parse(measured.finished);
@@ -123,6 +130,10 @@ async function desktop(binary,payload,env,tmp){
  };
  const parent=load(fresh.parent);
  const calls=originalCalls(parent,nonce);
+ const operator=realpathSync(env.ARIA_OPERATOR_LOG);
+ assert.ok(operator.startsWith(sessions));
+ verifyOperator(parent,nonce,calls,operator,started,finished);
+ actions.push('operator-confirmed');
  for(const path of fresh.children){
   const rows=load(path);
   assert.ok(Date.parse(rows[0].timestamp)>=started && Date.parse(rows[0].timestamp)<=finished);

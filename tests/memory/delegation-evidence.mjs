@@ -1,4 +1,38 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+// Inspect just the approval in the explicitly supplied operator log locally.
+// Never treat an assistant's own confirmation or a forwarded claim as consent.
+export function verifyOperator(rows,nonce,calls,file,started,finished){
+ const inside=row=>Date.parse(row.timestamp)>=started && Date.parse(row.timestamp)<=finished;
+ const inbound=name=>rows.filter(r=>inside(r)&&r.type==='response_item'&&r.payload.type==='function_call_output'&&
+  r.payload.name===name&&r.payload.output.includes(nonce)&&r.payload.output.startsWith('<codex_delegation>'));
+ const initial=inbound('create_thread'),relayed=inbound('send_message_to_thread');
+ assert.equal(initial.length,1);assert.equal(relayed.length,1);
+ const instruction=initial[0].payload.output,confirmation=relayed[0].payload.output;
+ for(const {before} of calls.values()){
+  assert.ok(instruction.includes(before.prompt)&&instruction.includes(before.title)&&instruction.includes(before.target.projectId));
+ }
+ const lines=readFileSync(file,'utf8').trim().split('\n');
+ const meta=JSON.parse(lines[0]);
+ assert.equal(meta.type,'session_meta');
+ assert.equal(meta.payload.originator,'Codex Desktop');
+ for(const text of [instruction,confirmation])assert.ok(text.includes('<source_thread_id>'+meta.payload.id+'</source_thread_id>'));
+ const approved=lines.filter(line=>line.includes('send_user_message_question_reply')).map(line=>JSON.parse(line)).filter(r=>{
+  if(!inside(r)||r.type!=='response_item'||r.payload.role!=='user')return false;
+  const m=r.payload.content[0]?.text?.trim().match(/^<send_user_message_question_reply>\s*([\s\S]+)\s*<\/send_user_message_question_reply>$/);
+  if(!m)return false;
+  return JSON.parse(m[1]).some(({questionItemId,question,answer})=>{
+   const [tool,id]=JSON.parse(questionItemId);
+   return tool==='request_user_input_async'&&confirmation.includes(id)&&confirmation.includes(question)&&confirmation.includes(answer)&&
+    /одноразовым кодом/.test(question)&&/создать.*три локальных чата/.test(question)&&/^Да, .*создай три тестовых чата$/u.test(answer);
+  });
+ });
+ assert.equal(approved.length,1,'Missing direct operator approval for these three local chats');
+ const source=rows.find(r=>r.payload.type==='custom_tool_call'&&r.payload.input.includes(nonce)&&r.payload.input.includes('tools.mcp__codex_app__create_thread('));
+ assert.ok(inside(source)&&relayed[0].ordinal<source.ordinal);
+ assert.ok(Date.parse(initial[0].timestamp)<=Date.parse(approved[0].timestamp)&&Date.parse(approved[0].timestamp)<=Date.parse(relayed[0].timestamp));
+}
 // Fail closed on any other sender grammar. The App tool code is untrusted:
 // parse literals without evaluating JS. Promise.all preserves request order.
 export function originalCalls(rows,nonce){
