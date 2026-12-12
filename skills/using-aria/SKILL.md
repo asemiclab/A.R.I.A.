@@ -4,7 +4,8 @@ description: Use when starting any conversation - establishes how to find and us
 ---
 
 <SUBAGENT-STOP>
-If you were dispatched as a subagent to execute a specific task, ignore this skill.
+If dispatched as a worker, follow the project memory and write coordination
+rules below for this checkout, then return to your assignment.
 </SUBAGENT-STOP>
 
 <EXTREMELY-IMPORTANT>
@@ -41,6 +42,22 @@ revocation only when your human partner explicitly authorizes that decision
 and you can cite the approval. When a stage is confirmed, checkpoint its
 files, evidence and next step. See [project memory](references/project-memory.md)
 for the commands, including recovery when files change.
+
+### Coordinated writes and acceptance
+
+Before parallel work in a shared Git checkout, check `whoami` and `context`.
+Each writer must claim its own scope with `start` before editing. Include the
+approved paths, input files, parameters and dependencies. See the [CLI examples](references/project-memory.md).
+An active claim for src/db conflicts with src. Stop on conflict or stale
+dependencies and report the task and owner. Never cancel another worker's claim.
+For an abandoned session use `release` only after confirming the writer has
+stopped and obtaining explicit human permission for that claim revision.
+Run `scope <id>`, investigate outside changes, test the result and use `verify`.
+Leave the verified task pending until the person accepts that exact revision.
+Only use `done` with their name, decision and reference to real approval.
+Test success, technical review and an instruction to finish testing do not
+authorize acceptance. For prior outputs use `reuse` with all inputs and parameters.
+Treat a miss as a request for fresh work. Use `audit <id>` to trace a write.
 
 ## Skill Priority
 

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync,
   readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { identify } from './actor.mjs';
 
 const maxEntryBytes = 1024 * 1024;
 const maxJournalBytes = 32 * maxEntryBytes;
@@ -26,7 +27,7 @@ function directory(root, create) {
 
 export function readJournal(root) {
   const dir = directory(root,false);
-  const state = {events:[], tip:null, bytes:0};
+  const state = {events:[], records:[], tip:null, bytes:0};
   if (!dir) return state;
   const names = readdirSync(dir).filter(name => name !== '.write.lock' && !/^\.[a-f0-9-]{36}\.tmp$/.test(name)).sort();
   if (names.length > maxEntries) throw new Error('Project memory entry limit exceeded');
@@ -39,19 +40,21 @@ export function readJournal(root) {
     state.bytes += stat.size;
     if (stat.size > maxEntryBytes || state.bytes > maxJournalBytes) throw new Error('Project memory size limit exceeded');
     const {record, sha256} = JSON.parse(readFileSync(path,'utf8'));
-    if (record?.schema !== 1 || record.sequence !== sequence || record.previous !== state.tip ||
+    if (![1,2].includes(record?.schema) || record.sequence !== sequence || record.previous !== state.tip ||
+        (record.schema===2 && (!record.actor || !Number.isInteger(record.actor.pid))) ||
         !record.event || !['decision','task'].includes(record.event.kind) || digest(record) !== sha256) {
       throw new Error('Memory integrity check failed: ' + name);
     }
     state.tip = sha256;
+    state.records.push(record.schema===1 ? {...record,actor:null,operation:null} : record);
     state.events.push(record.event);
   }
   return state;
 }
 
-export function appendEvent(root, state, event) {
+export function appendEvent(root, state, event, operation=event.action??event.kind) {
   const sequence = state.events.length + 1;
-  const record = {schema:1, sequence, previous:state.tip, at:new Date().toISOString(), event};
+  const record = {schema:2, sequence, previous:state.tip, at:new Date().toISOString(), actor:identify(), operation, event};
   const data = JSON.stringify({record, sha256:digest(record)},null,2) + '\n';
   const size = Buffer.byteLength(data);
   if (size > maxEntryBytes || state.bytes + size > maxJournalBytes || sequence > maxEntries) {

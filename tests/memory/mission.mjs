@@ -75,7 +75,7 @@ try {
   invoke(1,'done',{id:'T1',expectedRevision:2,confirmation:'Obsolete run'});
   writeFileSync(join(root,'spec.txt'),'agreed');
   writeFileSync(join(root,'unit.txt'),'tested');
-  invoke(0,'done',{id:'T1',expectedRevision:2,confirmation:'User accepted'});
+  invoke(0,'done',{id:'T1',expectedRevision:2,confirmation:'User accepted',approval:{by:'owner',reference:'review 1',decision:'accept'}});
   const finished = invoke(0,'resume','T1');
   assert.equal(finished.status,'done');
   assert.deepEqual(invoke(0,'context','storage').tasks,[]);
@@ -97,7 +97,7 @@ try {
   invoke(1,'done',{id:'T2',expectedRevision:1,confirmation:'Obsolete decision'});
   invoke(0,'checkpoint',{...second,expectedRevision:1,confirmation:'Checked after withdrawal'});
   assert.equal(invoke(0,'resume','T2').status,'ready');
-  invoke(0,'done',{id:'T2',expectedRevision:2,confirmation:'Verified again'});
+  invoke(0,'done',{id:'T2',expectedRevision:2,confirmation:'Verified again',approval:{by:'owner',reference:'review 2',decision:'accept'}});
   const history=invoke(0,'history','D1');
   assert.deepEqual(history.map(d=>[d.revision,d.previous,d.state]),[[1,null,'active'],[2,1,'active'],[3,2,'revoked']]);
   assert.deepEqual(history.map(d=>[d.topic,d.key,d.value,d.reason,d.approval]),[

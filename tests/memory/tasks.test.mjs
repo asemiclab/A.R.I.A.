@@ -45,7 +45,7 @@ test('stale newest checkpoint falls back, missing files block completion, restor
     expectedRevision: 1, stage: 'reader verified', next: 'ship', files: ['second.txt'],
   }));
   const done = () => changeTask(root, events, 'done', {
-    id: 'T1', expectedRevision: 2, confirmation: 'owner accepted',
+    id: 'T1', expectedRevision: 2, confirmation: 'owner accepted', approval:{by:'user',reference:'review 2',decision:'accept'},
   });
   unlinkSync(join(root, 'second.txt'));
   const fallback = resume(root, events, 'T1');
@@ -104,7 +104,7 @@ test('unfinished task selection replays only the requested topic and omits compl
   const fromDisk = () => JSON.parse(JSON.stringify(events));
   assert.deepEqual(tasks(fromDisk(), 'storage').map(item => item.next), ['publish']);
   assert.deepEqual(tasks(fromDisk()).map(item => item.id).sort(), ['T1', 'T2']);
-  events.push(changeTask(root, events, 'done', { id: 'T1', expectedRevision: 2, confirmation: 'signoff 7' }));
+  events.push(changeTask(root, events, 'done', { id: 'T1', expectedRevision: 2, confirmation: 'signoff 7', approval:{by:'user',reference:'signoff 7',decision:'accept'} }));
   assert.deepEqual(tasks(fromDisk(), 'storage'), []);
   assert.deepEqual(tasks(fromDisk()).map(item => item.id), ['T2']);
   assert.throws(() => checkpoint(root, events, { expectedRevision: 3 }));

@@ -144,7 +144,7 @@ linked_worktree="$TEST_ROOT/linked-worktree"
 write_metadata_fixture "$metadata_source"
 
 source_hooks="$(python3 -c 'import json; print(json.load(open("'"$REPO_ROOT"'/.codex-plugin/plugin.json")).get("hooks"))')"
-assert_equals "$source_hooks" "{}" "source Codex manifest suppresses local hook auto-discovery"
+assert_equals "$source_hooks" "./skills/using-aria/scripts/codex-hooks.json" "source selects dedicated Codex hooks"
 
 if output="$("$SCRIPT_UNDER_TEST" --allow-dirty --metadata-source "$metadata_source" --output "$archive" 2>&1)"; then
   pass "package script exits successfully"
@@ -189,6 +189,8 @@ unexpected_pattern='(^aria/|^\.agents/|^hooks/|package\.json$|^\.git|^\.pytest_c
 assert_not_matches "$archive_paths" "$unexpected_pattern" "archive excludes source-only paths"
 assert_contains "$archive_paths" ".codex-plugin/plugin.json" "archive includes Codex manifest"
 assert_contains "$archive_paths" "skills/brainstorming/SKILL.md" "archive includes skills"
+assert_contains "$archive_paths" "skills/using-aria/scripts/codex-hooks.json" "archive includes Codex hook definitions"
+assert_contains "$archive_paths" "skills/using-aria/scripts/codex-memory.mjs" "archive includes Codex memory handler"
 assert_contains "$archive_paths" "skills/brainstorming/agents/openai.yaml" "archive includes OpenAI skill metadata"
 assert_contains "$archive_paths" "assets/app-icon.png" "archive includes app icon"
 assert_contains "$archive_paths" "assets/aria-small.svg" "archive includes composer icon"

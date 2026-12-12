@@ -196,6 +196,25 @@ function dependencies(root, paths) {
   }
 }
 
+// A coordination baseline records both index and filesystem state. Unlike
+// acceptance, changes in the journal itself must not invalidate every worker.
+export function workspaceFiles(root) {
+  const {index,paths}=gitState(root);
+  const staged=new Map(index.map(row=>[row.slice(row.indexOf('\t')+1),row.split('\t')[0]]));
+  if(paths.size>50000) throw new Error('Workspace file count limit exceeded');
+  const files=new Map();
+  let remaining=512*MiB;
+  for(const path of [...paths].sort()) {
+    if(/^docs\/aria\/memory\//i.test(path)) continue;
+    const stat=inspect(root,path);
+    const entry=stat ? fingerprint(join(root,path),Math.min(remaining,128*MiB)) : null;
+    if(entry) remaining-=entry.length;
+    const content=entry ? sha(JSON.stringify([entry.mode,entry.digest])) : null;
+    files.set(path,{content,change:sha(JSON.stringify([staged.get(path),content]))});
+  }
+  return files;
+}
+
 export function snapshot(root, contract) {
   root = realpathSync(root);
   const required = new Set([

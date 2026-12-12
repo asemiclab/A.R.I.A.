@@ -1,0 +1,168 @@
+{
+  "task": "P2-230",
+  "requirements": [
+    {
+      "id": "ARIA-17",
+      "expected": "Reject overlapping file or directory claims in one working copy, even across concurrent writers.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/using-aria/scripts/actor.mjs",
+        "skills/verification-before-completion/scripts/snapshot.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    },
+    {
+      "id": "ARIA-18",
+      "expected": "Gate start, verification and reuse on fresh accepted dependencies, including transitive dependencies.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/using-aria/scripts/actor.mjs",
+        "skills/verification-before-completion/scripts/snapshot.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    },
+    {
+      "id": "ARIA-19",
+      "expected": "Only return accepted results for the same declared inputs, parameters, governing decisions and unchanged outputs.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/using-aria/scripts/actor.mjs",
+        "skills/verification-before-completion/scripts/snapshot.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    },
+    {
+      "id": "ARIA-20",
+      "expected": "Report additions, edits, staging and deletions outside the agreed paths relative to start and block verification.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/using-aria/scripts/actor.mjs",
+        "skills/verification-before-completion/scripts/snapshot.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    },
+    {
+      "id": "ARIA-21",
+      "expected": "Record available executor metadata and its provenance in the hash chain without trusting caller JSON.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/using-aria/scripts/actor.mjs",
+        "skills/verification-before-completion/scripts/snapshot.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    },
+    {
+      "id": "ARIA-22",
+      "expected": "Provide audit by task, thread and agent, task history and backward-compatible reads with explicitly unknown legacy actor.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/using-aria/scripts/actor.mjs",
+        "skills/verification-before-completion/scripts/snapshot.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    },
+    {
+      "id": "ARIA-23",
+      "expected": "Require separate technical evidence and an explicit human acceptance reference bound to the reviewed revision.",
+      "files": [
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/using-aria/scripts/actor.mjs",
+        "skills/verification-before-completion/scripts/snapshot.mjs",
+        "skills/using-aria/references/project-memory.md"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "p2",
+      "argv": [
+        "node",
+        "tests/memory/p2-mission.mjs"
+      ],
+      "timeoutMs": 180000,
+      "files": [
+        "tests/memory/p2-mission.mjs",
+        "tests/memory/p2.test.mjs"
+      ],
+      "cases": [
+        {
+          "id": "C17",
+          "requirement": "ARIA-17",
+          "expected": "pass",
+          "actions": [
+            "ARIA-17"
+          ]
+        },
+        {
+          "id": "C18",
+          "requirement": "ARIA-18",
+          "expected": "pass",
+          "actions": [
+            "ARIA-18"
+          ]
+        },
+        {
+          "id": "C19",
+          "requirement": "ARIA-19",
+          "expected": "pass",
+          "actions": [
+            "ARIA-19"
+          ]
+        },
+        {
+          "id": "C20",
+          "requirement": "ARIA-20",
+          "expected": "pass",
+          "actions": [
+            "ARIA-20"
+          ]
+        },
+        {
+          "id": "C21",
+          "requirement": "ARIA-21",
+          "expected": "pass",
+          "actions": [
+            "ARIA-21"
+          ]
+        },
+        {
+          "id": "C22",
+          "requirement": "ARIA-22",
+          "expected": "pass",
+          "actions": [
+            "ARIA-22"
+          ]
+        },
+        {
+          "id": "C23",
+          "requirement": "ARIA-23",
+          "expected": "pass",
+          "actions": [
+            "ARIA-23"
+          ]
+        }
+      ]
+    }
+  ]
+}

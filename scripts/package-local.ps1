@@ -57,8 +57,16 @@ foreach ($plugin in $package, $codex, $claude, $cm.plugins[0], $am.plugins[0]) {
 if ($cm.name -cne 'aria-dev' -or $am.name -cne $cm.name -or
     $cm.plugins[0].source.source -cne 'local' -or $cm.plugins[0].source.path -cne './' -or
     $am.plugins[0].source -cne './' -or $codex.skills -cne './skills/' -or
-    ($codex.hooks | ConvertTo-Json -Compress) -cne '{}') {
+    $codex.hooks -cne './skills/using-aria/scripts/codex-hooks.json') {
     throw 'Expected root-local marketplaces and no Codex fallback to Claude hooks'
+}
+$handlers = (Read-Manifest $codex.hooks.Substring(2)).hooks
+foreach ($event in 'SessionStart','UserPromptSubmit') {
+    if ($handlers.$event.Count -ne 1 -or $handlers.$event[0].hooks.Count -ne 1 -or
+        $handlers.$event[0].hooks[0].command -cnotlike '*skills/using-aria/scripts/codex-memory.mjs*' -or
+        -not $payload.ContainsKey('skills/using-aria/scripts/codex-memory.mjs')) {
+        throw "Missing Codex memory handler for $event"
+    }
 }
 # The graph renderer uses ES modules. Exclude source-only Pi/OpenCode entry points.
 $metadata = $package | Select-Object name, version, type | ConvertTo-Json -Compress

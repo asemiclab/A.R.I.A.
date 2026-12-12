@@ -1,0 +1,49 @@
+{
+  "task": "AUTO-221",
+  "requirements": [
+    {
+      "id": "BOOT",
+      "expected": "Codex SessionStart finds project memory and checks current task evidence, decisions, stale, empty and corrupt states. Only explicitly named local subprojects on prompt submission. Never change project state.",
+      "files": [
+        ".codex-plugin/plugin.json",
+        "skills/using-aria/scripts/codex-hooks.json",
+        "skills/using-aria/scripts/codex-memory.mjs",
+        "skills/using-aria/scripts/memory.mjs",
+        "skills/using-aria/scripts/tasks.mjs",
+        "skills/using-aria/scripts/memory-store.mjs",
+        "skills/using-aria/scripts/decisions.mjs"
+      ]
+    },
+    {
+      "id": "LIVE",
+      "expected": "Three fresh Codex App chats use installed hooks without naming the plugin.",
+      "files": [
+        "README.md"
+      ],
+      "manual": "Inspect session evidence for automatic hook load, accurate recovery, stale and conflict behavior in three fresh Codex App chats."
+    }
+  ],
+  "checks": [
+    {
+      "id": "bootstrap",
+      "argv": [
+        "node",
+        "tests/memory/codex-mission.mjs"
+      ],
+      "files": [
+        "tests/memory/codex-mission.mjs",
+        "tests/memory/codex.test.mjs"
+      ],
+      "cases": [
+        {
+          "id": "runtime",
+          "requirement": "BOOT",
+          "expected": "pass",
+          "actions": [
+            "test-run"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@
     {
       "name": "aria",
       "description": "Recall approved project decisions, resume verified work and independently review changes against agreed criteria.",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "source": "./",
       "author": {
         "name": "Asemic Lab"

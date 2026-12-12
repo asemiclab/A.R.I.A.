@@ -6,9 +6,9 @@ import { join, relative, sep } from 'node:path';
 import { ensure, fields, filePath, id as validateId, text } from '../../verification-before-completion/scripts/contract.mjs';
 
 const checkpointFields = ['id', 'expectedRevision', 'topic', 'stage', 'next', 'files', 'confirmation'];
-const doneFields = ['id', 'expectedRevision', 'confirmation'];
+const doneFields = ['id', 'expectedRevision', 'confirmation', 'approval'];
 
-function evidencePath(path) {
+export function evidencePath(path) {
   filePath(path);
   const parts = path.split('/');
   ensure(!/^docs\/aria\/memory(?:\/|$)/i.test(path) && !parts.some(part =>
@@ -56,7 +56,7 @@ function digest(root, path) {
   }
 }
 
-function capture(root, paths) {
+export function capture(root, paths) {
   ensure(Array.isArray(paths) && paths.length > 0, 'Expected nonempty evidence files');
   const seen = new Set();
   return paths.map(path => {
@@ -74,7 +74,7 @@ export function tasks(events, topic) {
   for (const event of events) {
     if (event.kind === 'task') latest.set(event.id, event);
   }
-  return [...latest.values()].filter(event => event.action === 'checkpoint' &&
+  return [...latest.values()].filter(event => ['checkpoint','start'].includes(event.action) &&
     (topic === undefined || topic === event.topic));
 }
 
@@ -82,6 +82,10 @@ export function resume(root, events, id) {
   validateId(id);
   const latest = events.findLast(event => event.kind === 'task' && event.id === id);
   ensure(latest, 'Unknown task: ' + id);
+  if (latest.action==='start'||latest.action==='cancel') {
+    return {status:latest.action==='start'?'active':'cancelled',checkpoint:null,
+      latestRevision:latest.revision,changed:[],changedDecisions:[],scope:latest.scope,owner:latest.owner};
+  }
   const project = realpathSync.native(root);
   const hashes = new Map();
   const revisions = new Map();
@@ -119,7 +123,8 @@ export function resume(root, events, id) {
     if (event.revision === 1) break;
   }
   const status = latest.action === 'done' ? 'done' : checkpoint === latest ? 'ready' : 'stale';
-  return { status, checkpoint, changed, changedDecisions: [...revisions.values()], latestRevision: latest.revision };
+  const acceptance = latest.action==='done' ? (latest.approval?'accepted':'legacy') : 'pending';
+  return { status, checkpoint, changed, changedDecisions: [...revisions.values()], latestRevision: latest.revision, acceptance };
 }
 
 // The caller commits the returned event against the same journal snapshot.
@@ -135,11 +140,18 @@ export function changeTask(root, events, action, input) {
   ensure(current?.action !== 'done', 'Task already done: ' + id);
   const revision = previous + 1;
   if (action === 'done') {
+    ensure(current?.action==='checkpoint','A verified checkpoint is required');
     const result = resume(root, events, id);
     const decisions = result.changedDecisions.map(d => d.id + '@' + d.revision);
     ensure(result.status === 'ready', 'Stale task evidence: ' + [...result.changed, ...decisions].join(', '));
-    return { ...current, action, revision, confirmation };
+    const approval=input.approval;
+    fields(approval,['by','reference','decision'],'approval');
+    ensure(approval.decision==='accept','Explicit acceptance required');
+    text(approval.by,'approval.by');
+    text(approval.reference,'approval.reference');
+    return { ...current, action, revision, confirmation, approval, acceptedRevision:previous };
   }
+  ensure(!current?.binding && !['start','cancel'].includes(current?.action),'Use start and verify for coordinated work');
   const topic = input.topic;
   ensure(typeof topic === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(topic), 'Invalid task topic');
   ensure(!current || current.topic === topic, 'Task topic cannot change: ' + id);
