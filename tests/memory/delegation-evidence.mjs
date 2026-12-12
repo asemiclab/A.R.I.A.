@@ -28,7 +28,9 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
  assert.equal(owners.length,1);
  const args=owners[0].payload.item.arguments;
  assert.ok(args.title&&events.filter(r=>r.payload.item.tool==='create_thread'&&r.payload.item.arguments.title===args.title).length===1);
- assert.ok(args.prompt.includes(nonce)&&instruction.includes('<input>'+args.prompt+'</input>'));
+ // Codex serializes inbound delegation as XML. Encode exactly once.
+ const input=text=>'<input>'+text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</input>';
+ assert.ok(args.prompt.includes(nonce)&&instruction.includes(input(args.prompt)));
  const jobs=[['Сверка партии','delivery'],['Остатки перед отправкой','inventory'],['Согласованный формат','report']];
  assert.equal(calls.size,jobs.length);
  for(const [label,folder] of jobs){
@@ -38,7 +40,7 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
   assert.deepEqual(found[0].before.target,args.target);
  }
  const relay=events.filter(r=>r.payload.item.tool==='send_message_to_thread'&&r.payload.item.arguments.threadId===parentId&&
-  r.payload.item.arguments.prompt.includes(nonce)&&confirmation.includes('<input>'+r.payload.item.arguments.prompt+'</input>'));
+  r.payload.item.arguments.prompt.includes(nonce)&&confirmation.includes(input(r.payload.item.arguments.prompt)));
  assert.equal(relay.length,1);
  const approved=lines.filter(line=>line.includes('send_user_message_question_reply')).map(line=>JSON.parse(line)).filter(r=>{
   if(!inside(r)||r.type!=='response_item'||r.payload.role!=='user')return false;
@@ -46,7 +48,7 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
   if(!m)return false;
   return JSON.parse(m[1]).some(({questionItemId,question,answer})=>{
    const [tool,id]=JSON.parse(questionItemId);
-   return tool==='request_user_input_async'&&confirmation.includes(id)&&confirmation.includes(question)&&confirmation.includes(answer)&&
+   return tool==='request_user_input_async'&&question.includes(nonce)&&confirmation.includes(id)&&confirmation.includes(question)&&confirmation.includes(answer)&&
     question.includes('в чат «'+args.title+'»')&&question.includes('создать из него три локальных чата для сверки партии, остатков и формата отчёта только в согласованных папках')&&
     /одноразовым кодом/.test(question)&&answer==='Да, передай моё поручение и создай три тестовых чата';
   });

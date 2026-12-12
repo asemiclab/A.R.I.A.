@@ -2,7 +2,7 @@ import {spawn,execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
-import {readFileSync,realpathSync,writeFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs';
+import {readFileSync,realpathSync,writeFileSync,mkdtempSync,rmSync,existsSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
@@ -58,17 +58,22 @@ async function desktop(binary,payload,env,tmp){
   assert.equal(ledger.type,'checked');
   const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
   assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
-  const measured=find('desktop');
-  const labels=measured.cases[0].actions;
+  const measured=ledger.measurements.find(m=>m.id==='desktop');
+  // Use only the original window as a clock, never its previous verdict.
+  // A failure parsing the XML envelope still has a measured time interval.
+  // Require challenge creation inside it and a direct, nonce-specific user
+  // receipt. Revalidate every argument, event and delivery below from scratch.
+  assert.ok(!measured.output.includes('Rechecking recorded App deliveries'));
+  const labels=measured.cases[0]?.actions??[];
   assert.ok(!labels.includes('revalidated-chat-delivery'));
-  // The initial challenge predates the explicit new-chat-delivery label.
-  // Only the exact original checked event may use that legacy format.
-  assert.ok(labels.includes('new-chat-delivery')||
-   (env.ARIA_DELIVERY_RUN==='00000022.json' && sha(readFileSync(ledgerPath))==='3a9d106ee4c08c7a448576990ebe2945872e4753c54476157ad99f49d7343de6'));
   nonce=readFileSync(challengeFile,'utf8').trim();
-  assert.ok(measured.cases[0].actions.includes('challenge-'+nonce));
+  assert.match(nonce,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+  if(measured.code===0)assert.ok(labels.includes('new-chat-delivery')&&labels.includes('challenge-'+nonce));
+  else assert.ok(measured.code===1 && measured.output.includes('at verifyOperator') && measured.output.includes('instruction.includes'));
   started=Date.parse(measured.started);finished=Date.parse(measured.finished);
-  assert.ok(started<finished);
+  const created=statSync(challengeFile).birthtimeMs;
+  assert.ok(started<=created&&created<finished);
+  started=created;
   console.log('Rechecking recorded App deliveries for identical ZIP',zip,env.ARIA_DELIVERY_RUN);
  }else{
   assert.ok(!existsSync(receipt));
