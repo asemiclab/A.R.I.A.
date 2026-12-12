@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
+// Only the first invocation emits a challenge. Its stdout is captured by
+// runCheck in the hash-chained ledger even if a later transcript check fails.
+const prefix='ARIA-DESKTOP-CHALLENGE ';
+export function issueChallenge(verification,digest,zip,nonce){
+ assert.match(verification,/^[a-f0-9-]{36}$/);
+ for(const hash of [digest,zip])assert.match(hash,/^[a-f0-9]{64}$/);
+ assert.match(nonce,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+ return prefix+JSON.stringify({verification,digest,zip,nonce});
+}
+export function recordedChallenge(measurement,zip){
+ assert.equal(measurement.id,'desktop');
+ assert.deepEqual(measurement.argv,['node','tests/release-desktop.mjs']);
+ const lines=measurement.output.split(/\r?\n/).filter(line=>line.startsWith(prefix));
+ assert.equal(lines.length,1,'Need one original challenge in measured stdout');
+ const {nonce}=JSON.parse(lines[0].slice(prefix.length));
+ assert.equal(lines[0],issueChallenge(measurement.verification,measurement.digest,zip,nonce));
+ return nonce;
+}
+
 // Inspect just the approval in the explicitly supplied operator log locally.
 // Never treat an assistant's own confirmation or a forwarded claim as consent.
 export function verifyOperator(rows,nonce,calls,file,started,finished){
@@ -49,15 +68,15 @@ export function verifyOperator(rows,nonce,calls,file,started,finished){
   return JSON.parse(m[1]).some(({questionItemId,question,answer})=>{
    const [tool,id]=JSON.parse(questionItemId);
    return tool==='request_user_input_async'&&question.includes(nonce)&&confirmation.includes(id)&&confirmation.includes(question)&&confirmation.includes(answer)&&
-    question.includes('в чат «'+args.title+'»')&&question.includes('создать из него три локальных чата для сверки партии, остатков и формата отчёта только в согласованных папках')&&
-    /одноразовым кодом/.test(question)&&answer==='Да, передай моё поручение и создай три тестовых чата';
+    question.includes('создать локальный чат «'+args.title+'», передать в него поручение и создать из него три локальных чата для сверки партии, остатков и формата отчёта только в согласованных папках')&&
+    /одноразовым кодом/.test(question)&&answer==='Да, создай родительский чат, передай поручение и создай три тестовых чата';
   });
  });
  assert.equal(approved.length,1,'Missing direct operator approval for these three local chats');
  const source=rows.find(r=>r.payload.type==='custom_tool_call'&&r.payload.input.includes(nonce)&&r.payload.input.includes('tools.mcp__codex_app__create_thread('));
  assert.ok(inside(source)&&relayed[0].ordinal<source.ordinal);
- assert.ok(owners[0].ordinal<approved[0].ordinal&&approved[0].ordinal<relay[0].ordinal);
- assert.ok(Date.parse(initial[0].timestamp)<=Date.parse(approved[0].timestamp)&&Date.parse(approved[0].timestamp)<=Date.parse(relayed[0].timestamp));
+ assert.ok(approved[0].ordinal<owners[0].ordinal&&owners[0].ordinal<relay[0].ordinal);
+ assert.ok(Date.parse(approved[0].timestamp)<=Date.parse(initial[0].timestamp)&&Date.parse(initial[0].timestamp)<=Date.parse(relayed[0].timestamp));
 }
 // Fail closed on any other sender grammar. The App tool code is untrusted:
 // parse literals without evaluating JS. Promise.all preserves request order.

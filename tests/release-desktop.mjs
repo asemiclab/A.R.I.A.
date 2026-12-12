@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {originalCalls,verifyOperator} from './memory/delegation-evidence.mjs';
+import {originalCalls,verifyOperator,issueChallenge,recordedChallenge} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
@@ -59,17 +59,11 @@ async function desktop(binary,payload,env,tmp){
   const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
   assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
   const measured=ledger.measurements.find(m=>m.id==='desktop');
-  // Use only the original window as a clock, never its previous verdict.
-  // A failure parsing the XML envelope still has a measured time interval.
-  // Require challenge creation inside it and a direct, nonce-specific user
-  // receipt. Revalidate every argument, event and delivery below from scratch.
-  assert.ok(!measured.output.includes('Rechecking recorded App deliveries'));
-  const labels=measured.cases[0]?.actions??[];
-  assert.ok(!labels.includes('revalidated-chat-delivery'));
-  nonce=readFileSync(challengeFile,'utf8').trim();
-  assert.match(nonce,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
-  if(measured.code===0)assert.ok(labels.includes('new-chat-delivery')&&labels.includes('challenge-'+nonce));
-  else assert.ok(measured.code===1 && measured.output.includes('at verifyOperator') && measured.output.includes('instruction.includes'));
+  // Neither a previous verdict nor an exception identifies a challenge.
+  // Read its immutable binding first, then verify the local copy and logs.
+  assert.equal(measured.digest,find('zip').digest);
+  nonce=recordedChallenge(measured,zip);
+  assert.equal(readFileSync(challengeFile,'utf8'),nonce);
   started=Date.parse(measured.started);finished=Date.parse(measured.finished);
   const created=statSync(challengeFile).birthtimeMs;
   assert.ok(started<=created&&created<finished);
@@ -77,6 +71,8 @@ async function desktop(binary,payload,env,tmp){
   console.log('Rechecking recorded App deliveries for identical ZIP',zip,env.ARIA_DELIVERY_RUN);
  }else{
   assert.ok(!existsSync(receipt));
+  const record=issueChallenge(env.ARIA_PROJECT_VERIFICATION_ID,env.ARIA_PROJECT_CANDIDATE_DIGEST,zip,nonce);
+  await new Promise((resolve,reject)=>process.stdout.write(record+'\n',error=>error?reject(error):resolve()));
   writeFileSync(challengeFile,nonce,{flag:'wx'});
  }
  const memory=JSON.parse(execFileSync(process.execPath,[join(plugin,'skills/using-aria/scripts/memory.mjs'),'context'],{cwd:target,env,encoding:'utf8'}));
