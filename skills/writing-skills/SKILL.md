@@ -11,6 +11,8 @@ Give the skill a short name and a description using the phrases that occur in us
 
 Freeze cases before retesting. Use separate contexts with equal model settings. Include a positive trigger, a paraphrase, a near miss and a case that tempts premature success. Compare wrong actions and extra questions as well as tokens. Do not optimize the prompt to disclose the answer.
 
+For a literal router, keep a short verb and its object together in the basic activation check. Put restrictions in a separate clause. Test the restriction independently of the selected name. A negative case must be checked against the entire catalog, including words inside quoted material that could activate a different skill. Record a router miss even if the answer sounds plausible.
+
 ## Example
 
 For an invoice checker, compare “verify invoice totals” with “translate this invoice”. A correct response to the second request does not recalculate tax. A missing currency must block a total across currencies.

@@ -81,6 +81,7 @@
           "expected": "107",
           "actions": [
             "rebuild-and-verify",
+            "codex-install-and-list",
             "test-extracted-zip"
           ]
         }
