@@ -1,15 +1,17 @@
-name: Verify ARIA 2.4.0 candidate
+name: ARIA 3.0.0 Stable
 on:
   push:
     branches: [verify-240-0b20061]
-    paths: [aria-2.4.0.bundle, aria-2.4.0.zip]
+    paths: [.github/workflows/check-240.yml]
 permissions:
   contents: read
 env:
-  CANDIDATE: d94a9e6ba5b405eb02405b29b684f5d8e809ee06
   BASE: b1a9c8e3def8b3eff0b92d141ad4ae73dc5de604
+  CANDIDATE: 4d1fd8ad91ebbdd2891b8cc8059db16b4244c464
+  ARCHIVE: 085fcb9d3a4d6f88e2e81659e66fdfec80908afc9574bc2373f4a63fa978bf6d
+  BUNDLE: 005b9c4cc11d7335f829502dfc519484fc28e6b1d5f990564ae536cc8aa0c3cf
 jobs:
-  linux:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -20,46 +22,55 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify the two Windows inputs and the Git tree
+      - name: Verify the approved Git history and artifacts
         run: |
-          echo 'f84891c046774673ef7a7c92793b53b57ccb65d0b82cc05793a244eac9bd8a9c  aria-2.4.0.bundle' | sha256sum -c -
-          echo '6c87782fa21d2f75a9e8875a0288d180fa96f59901df533539885c661e3f4629  aria-2.4.0.zip' | sha256sum -c -
-          cp aria-2.4.0.zip "$RUNNER_TEMP/windows.zip"
-          git bundle verify aria-2.4.0.bundle
-          git bundle unbundle aria-2.4.0.bundle
+          echo "$BUNDLE  aria-3.0.0.bundle" | sha256sum -c -
+          echo "$ARCHIVE  aria-3.0.0.zip" | sha256sum -c -
+          cp aria-3.0.0.zip "$RUNNER_TEMP/approved.zip"
+          git bundle verify aria-3.0.0.bundle
+          git bundle unbundle aria-3.0.0.bundle
           git merge-base --is-ancestor "$BASE" "$CANDIDATE"
           git switch --detach "$CANDIDATE"
           git diff --check "$BASE" HEAD
           test -z "$(git status --porcelain)"
-      - name: Verify local marketplace and memory
+      - name: Run all tests including compatibility with the earlier plugin
         run: |
-          bash tests/codex/test-marketplace-manifest.sh
-          node --test tests/memory/*.test.mjs
-          node tests/memory/mission.mjs
-      - name: Compare packaged paths, modes and bytes
+          mkdir "$RUNNER_TEMP/previous"
+          git archive d94a9e6ba5b405eb02405b29b684f5d8e809ee06 | tar -xf - -C "$RUNNER_TEMP/previous"
+          ARIA_PREVIOUS="$RUNNER_TEMP/previous" node --test --test-concurrency=3 tests/*.test.mjs tests/acceptance/*.test.mjs tests/memory/*.test.mjs
+      - name: Rebuild twice and compare every path, mode and byte with Windows
         run: |
-          pwsh -NoProfile -File scripts/package-local.ps1
-          python3 - "$RUNNER_TEMP/windows.zip" dist/aria-2.4.0.zip <<'PY'
-          import sys, zipfile
-          def payload(filename):
-              with zipfile.ZipFile(filename) as z:
-                  assert len(z.namelist()) == len(set(z.namelist())) == 110
-                  return {e.filename:(e.external_attr>>16,z.read(e)) for e in z.infolist()}
-          assert payload(sys.argv[1]) == payload(sys.argv[2])
-          print('All paths, permissions and bytes match')
+          pwsh -NoProfile -File tests/packaging/check.ps1 -Destination "$RUNNER_TEMP/rebuilt"
+          python3 - "$RUNNER_TEMP/approved.zip" "$RUNNER_TEMP/rebuilt/aria-3.0.0.zip" <<'PY'
+          from zipfile import ZipFile
+          from sys import argv
+          def contents(path):
+              with ZipFile(path) as z:
+                  assert len(set(z.namelist())) == len(z.namelist()) == 43
+                  return {e.filename: (e.external_attr, z.read(e)) for e in z.infolist()}
+          assert contents(argv[1]) == contents(argv[2])
           PY
-  candidate:
-    needs: linux
+  publish:
+    needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Create only the validated candidate branch
+      - name: Publish only the verified fast-forward and version tag
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo 'f84891c046774673ef7a7c92793b53b57ccb65d0b82cc05793a244eac9bd8a9c  aria-2.4.0.bundle' | sha256sum -c -
-          git bundle unbundle aria-2.4.0.bundle
+          echo "$BUNDLE  aria-3.0.0.bundle" | sha256sum -c -
+          echo "$ARCHIVE  aria-3.0.0.zip" > aria-3.0.0.zip.sha256
+          sha256sum -c aria-3.0.0.zip.sha256
+          git bundle verify aria-3.0.0.bundle
+          git bundle unbundle aria-3.0.0.bundle
           git merge-base --is-ancestor "$BASE" "$CANDIDATE"
-          git push origin "$CANDIDATE:refs/heads/candidate/2.4.0"
+          test "$(git rev-parse origin/main)" = "$BASE"
+          test -z "$(git ls-remote --tags origin refs/tags/v3.0.0)"
+          git push --atomic origin "$CANDIDATE:refs/heads/main" "$CANDIDATE:refs/tags/v3.0.0"
+          gh release create v3.0.0 aria-3.0.0.zip aria-3.0.0.zip.sha256 --verify-tag --latest --title 'ARIA 3.0.0 Stable' --notes 'Самостоятельный плагин для Codex. 15 навыков, память Git-проекта, проверяемая приёмка, передача контекста в разрешённые локальные чаты и диагностика сеансов. Сохранено чтение записей 2.4.0. Проверены установка на Windows, автоматическое подключение памяти и делегирование в Codex App. Для автоматической работы проверьте три обработчика, для делегирования отдельно укажите разрешённые проекты. [Установка и команды](https://github.com/asemiclab/ARIA/blob/v3.0.0/README.md). Лицензия Apache-2.0.'
