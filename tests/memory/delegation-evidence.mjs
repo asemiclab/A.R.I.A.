@@ -1,7 +1,39 @@
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync,lstatSync} from 'node:fs';
-import {join} from 'node:path';
+import {readFileSync,readdirSync,lstatSync,realpathSync} from 'node:fs';
+import {join,basename,sep} from 'node:path';
 import {hash} from '../../skills/verification-before-completion/scripts/contract.mjs';
+
+export function sessionPath(home,file){
+ const root=join(realpathSync(home),'sessions');
+ assert.equal(realpathSync(root),root);
+ const actual=realpathSync(file);
+ assert.ok(actual.startsWith(root+sep),'Outside Codex sessions');
+ const stat=lstatSync(actual);
+ assert.ok(stat.isFile()&&stat.nlink===1);
+ return actual;
+}
+
+export function sessionRows(home,file){
+ const path=sessionPath(home,file);
+ const rows=readFileSync(path,'utf8').trim().split('\n').map(line=>JSON.parse(line));
+ assert.equal(rows[0].type,'session_meta');
+ assert.equal(rows.filter(row=>row.type==='session_meta').length,1);
+ const meta=rows[0].payload;
+ assert.equal(meta.originator,'Codex Desktop');
+ assert.match(meta.id,/^[a-f0-9-]{36}$/);
+ assert.ok(basename(path).startsWith('rollout-')&&basename(path).endsWith('-'+meta.id+'.jsonl'));
+ return rows;
+}
+
+export function withinChallenge(started,finished,...events){
+ assert.ok(Number.isFinite(started)&&Number.isFinite(finished)&&started<finished);
+ let previous=started;
+ for(const event of events){
+  const at=Date.parse(event.timestamp);
+  assert.ok(at>=previous&&at<=finished,'Event out of challenge order or window');
+  previous=at;
+ }
+}
 
 // Read each event once, including all successors of the challenge. A second
 // anchor comes from the operator's original check receipt, outside this read.

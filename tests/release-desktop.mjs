@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck} from './memory/delegation-evidence.mjs';
+import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
@@ -47,7 +47,7 @@ async function desktop(binary,payload,env,tmp){
  const receipt=join(realpathSync(env.ARIA_LIVE_EXCHANGE),'receipt.json');
  const challengeFile=join(env.ARIA_LIVE_EXCHANGE,'challenge.txt');
  const zip=sha(readFileSync(join(payload,'..','aria-3.0.0.zip')));
- let nonce=randomUUID(),started=Date.now(),finished=Infinity;
+ let nonce=randomUUID(),started=Date.now(),finished,originalActions;
  // A verifier-only revision need not consume a new set of user-approved chats.
  // Require the original measured challenge, exact ZIP and delivery time interval.
  // Even here the native app-server test below must observe all 3 live hooks anew.
@@ -56,6 +56,7 @@ async function desktop(binary,payload,env,tmp){
   const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
   assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
   const measured=ledger.measurements.find(m=>m.id==='desktop');
+  originalActions=measured.cases[0]?.actions;
   // Neither a previous verdict nor an exception identifies a challenge.
   // Read its immutable binding first, then verify the local copy and logs.
   assert.equal(measured.digest,find('zip').digest);
@@ -123,18 +124,17 @@ async function desktop(binary,payload,env,tmp){
  }
  for(let i=0;i<360&&!existsSync(receipt);i++)await delay(1000);
  const fresh=JSON.parse(readFileSync(receipt,'utf8'));
+ finished??=Date.now();
  assert.equal(fresh.nonce,nonce);
  assert.equal(new Set(fresh.children).size,3);
  assert.equal(fresh.children.length,3);
- const sessions=realpathSync(join(home,'sessions'))+sep;
- const load=file=>{
-  assert.ok(realpathSync(file).startsWith(sessions));
-  return readFileSync(file,'utf8').trim().split('\n').map(s=>JSON.parse(s));
- };
+ const load=file=>sessionRows(home,file);
  const parent=load(fresh.parent);
+ withinChallenge(started,finished,parent[0],...parent.filter(r=>r.type==='response_item'&&
+  ['custom_tool_call','custom_tool_call_output'].includes(r.payload.type)));
  const calls=originalCalls(parent,nonce);
- const operator=realpathSync(env.ARIA_OPERATOR_LOG);
- assert.ok(operator.startsWith(sessions));
+ const operator=sessionPath(home,env.ARIA_OPERATOR_LOG);
+ assert.equal(new Set([operator,opt.gui,fresh.parent,...fresh.children].map(path=>sessionPath(home,path))).size,6);
  verifyOperator(parent,nonce,calls,operator,started,finished);
  actions.push('operator-confirmed');
  for(const path of fresh.children){
@@ -152,12 +152,16 @@ async function desktop(binary,payload,env,tmp){
  }
  actions.push(...await observe(binary,base,source,calls,tmp,env));
  actions.push(env.ARIA_DELIVERY_RUN?'revalidated-chat-delivery':'new-chat-delivery');
- env.ARIA_CODEX_LIVE=JSON.stringify({...opt,parent:fresh.parent,children:fresh.children,nonce});
+ env.ARIA_CODEX_LIVE=JSON.stringify({...opt,home,parent:fresh.parent,children:fresh.children,nonce,started,finished});
  const report=join(tmp,'delivery.json');
  execFileSync(process.execPath,['tests/memory/codex-mission.mjs'],{env:{...env,ARIA_PROJECT_REPORT_PATH:report},timeout:200000});
  const [entry]=JSON.parse(readFileSync(report)).cases;
  assert.equal(entry.status,'passed');
- for(const label of ['ready','stale','active'])assert.ok(entry.actions.some(a=>a.startsWith('codex-app-delivery-'+label+'-')));
+ for(const label of ['ready','stale','active']){
+  const evidence=entry.actions.find(a=>a.startsWith('codex-app-delivery-'+label+'-'));
+  assert.ok(evidence);
+  if(originalActions)assert.ok(originalActions.includes(evidence),'Changed child session since original delivery');
+ }
  for(const label of ['codex-desktop-sole-trusted-plugin-replay','ordinary-user-prompt-before-tools'])assert.ok(entry.actions.includes(label));
  return [...actions,'fresh-PreToolUse','challenge-'+nonce,...entry.actions];
 }

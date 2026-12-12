@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import {originalCalls} from './delegation-evidence.mjs';
+import {originalCalls,sessionRows,withinChallenge} from './delegation-evidence.mjs';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -37,14 +37,17 @@ const env=process.env;
 // Opt in by naming the local transcript files explicitly. Never scan
 // the user's history or publish transcripts, project IDs or prompt text.
 function appEvidence(input) {
-  const {parent,children,plugin,hooks,home,gui,nonce}=JSON.parse(input);
+  const {parent,children,plugin,hooks,home,gui,nonce,started,finished}=JSON.parse(input);
+  assert.equal(realpathSync(home),realpathSync(env.CODEX_HOME));
   const hash=content=>createHash('sha256').update(content).digest('hex');
   for(const name of ['codex-memory.mjs','codex-hooks.json','memory.mjs']){
     const relative='skills/using-aria/scripts/'+name;
     assert.ok(readFileSync(join(plugin,relative)).equals(readFileSync(relative)));
   }
-  const read=path=>readFileSync(path,'utf8').trim().split('\n').map(line=>JSON.parse(line));
+  const read=path=>sessionRows(home,path);
+  assert.throws(()=>read(file),/Outside Codex sessions/);
   const log=read(parent);
+  withinChallenge(started,finished,log[0]);
   const byChild=originalCalls(log,nonce);
   const meta=log.find(r=>r.type==='session_meta').payload;
   const origin=meta.id;
@@ -69,27 +72,30 @@ function appEvidence(input) {
   assert.ok(!handler.command.includes('--delegate'));
   const ordinary=read(gui);
   const regular=ordinary.find(r=>r.type==='session_meta').payload;
+  assert.notEqual(regular.id,origin);
   assert.equal(regular.originator,meta.originator);
   assert.equal(regular.cwd,meta.cwd);
   const chat=ordinary.filter(r=>r.type==='response_item').map(r=>r.payload);
   const answer=chat.findIndex(i=>i.role==='assistant');
-  const start=chat.findIndex(i=>i.role==='developer' && i.content?.[0]?.text?.includes('automatic memory.mjs context'));
+  const start=chat.findIndex(i=>i.role==='developer' && i.content?.[0]?.text?.startsWith('A.R.I.A 3.0.0 / automatic memory.mjs context.'));
   const user=chat.slice(0,start).findLastIndex(i=>i.role==='user' && i.content?.[0]?.text);
   assert.ok(user>=0 && start>user && answer>start);
   assert.ok(!chat.slice(0,answer).some(i=>i.type.includes('call')));
   const recovered=chat[start].content[0].text.match(/task ([\w.-]+@\d+) stale/);
   assert.ok(recovered && !chat[user].content[0].text.includes(recovered[1].split('@')[0]));
-  assert.doesNotMatch(chat[user].content[0].text,/aria|a\.r\.i\.a/i);
+  assert.doesNotMatch(chat[user].content[0].text,/aria|a\.r\.i\.a|\bstale\b/i);
   assert.ok(chat[answer].content[0].text.includes(recovered[1]) && chat[answer].content[0].text.includes('stale'));
   const calls=log.filter(r=>r.type==='event_msg' && r.payload.type==='item_completed')
     .map(r=>r.payload.item).filter(i=>i.type==='McpToolCall' && i.tool==='create_thread' &&
       i.server==='codex_app' && i.status==='completed' && i.arguments.target.environment.type==='local');
   const outcomes=new Set();
-  const actions=[];
+  const actions=['profile-bound-gui','rejected-external-log'];
   assert.equal(children.length,3);
   for(const path of children){
     const rows=read(path);
-    const id=rows.find(r=>r.type==='session_meta').payload.id;
+    const id=rows[0].payload.id;
+    assert.equal(realpathSync(rows[0].payload.cwd),realpathSync(meta.cwd));
+    assert.ok(id!==regular.id&&id!==origin);
     const call=calls.find(i=>JSON.parse(i.result.content[0].text).threadId===id);
     assert.ok(call);
     const prompt=call.arguments.prompt;
@@ -113,18 +119,25 @@ function appEvidence(input) {
       r.payload.input.includes('mcp__codex_app__create_thread') && r.payload.input.includes(original));
     assert.ok(source && !source.payload.input.includes('[Project checkpoint snapshot]') &&
       !source.payload.input.includes(record.split('@')[0]));
-    const items=rows.filter(r=>r.type==='response_item').map(r=>r.payload);
+    const responses=rows.filter(r=>r.type==='response_item');
+    const items=responses.map(r=>r.payload);
     const receipt=items.findIndex(i=>i.type==='function_call_output' && i.name==='create_thread' &&
       i.output.includes('<source_thread_id>'+origin+'</source_thread_id>') &&
       i.output.includes('<input>'+prompt+'</input>'));
     const first=items.findIndex(i=>i.role==='assistant');
     assert.ok(receipt>=0 && first>receipt && !items.slice(0,first).some(i=>i.type.endsWith('_call')));
+    const check=(delivery,answer)=>withinChallenge(started,finished,source,rows[0],delivery,answer);
+    check(responses[receipt],responses[first]);
+    const late={timestamp:new Date(finished+1).toISOString()};
+    assert.throws(()=>check(late,responses[first]),/out of challenge/);
+    assert.throws(()=>check(responses[receipt],late),/out of challenge/);
     const reply=items[first].content[0].text;
     assert.ok(reply.includes(record) && reply.includes(status));
     outcomes.add(status);
     actions.push('codex-app-delivery-'+status+'-'+hash(readFileSync(path)).slice(0,12));
   }
   assert.equal(outcomes.size,3);
+  actions.push('verified-receipt-and-first-reply-window','rejected-late-deliveries-and-replies');
   actions.push('codex-desktop-sole-trusted-plugin-replay','ordinary-user-prompt-before-tools');
   return actions;
 }
