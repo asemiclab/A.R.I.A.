@@ -1,0 +1,67 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+const ids=["brainstorming","writing-plans","executing-plans","test-driven-development","systematic-debugging","verification-before-completion","requesting-code-review","receiving-code-review","subagent-driven-development","dispatching-parallel-agents","using-git-worktrees","finishing-a-development-branch","writing-skills","diagnosing-aria","using-aria"];
+const prompts=[["Проработай варианты и уточни требования","Explore options for a new app","объясни термин"],["Составь план разработки","Build a plan for the migration","обсуди идею"],["Выполни план по шагам","Execute the implementation plan","планируй релиз"],["Напиши тесты до реализации","Drive this change with TDD","покажи статус"],["Разберись почему падает импорт","Debug an intermittent timeout","проведи ревью"],["Проверь готовность к приёмке","Verify completion of this task","уточни требования"],["Запроси независимое ревью","Request a code review","исправь ошибку"],["Разбери замечания ревьюера","Evaluate reviewer feedback","настрой ветку"],["Делегируй задачу исполнителю","Delegate one isolated change","разбери замечания"],["Распредели работу параллельно","Dispatch parallel tasks","проверь результат"],["Создай изолированное рабочее дерево Git","Prepare a worktree","опиши решение"],["Заверши ветку перед слиянием","Finish the branch","создай тест"],["Создай навык для импорта","Author a new skill","диагностика сессии"],["Диагностика сессии и расход токенов","Diagnose this session","продолжи работу"],["На чём остановились","Resume this project","составь план"]];
+const root=new URL('../',import.meta.url);
+const read=file=>readFileSync(new URL(file,root),'utf8');
+test('the installed catalog is complete and unambiguous',()=>{
+  assert.deepEqual(readdirSync(new URL('skills/',root)).sort(),ids.slice().sort());
+  for(const name of ids){
+    const text=read('skills/'+name+'/SKILL.md');
+    assert.ok(text.startsWith('---\nname: '+name+'\ndescription: '));
+    assert.match(text,/## Example/);assert.match(text,/## Evidence/);
+    assert.ok(text.length<4200 && text.length>650);
+    assert.doesNotMatch(text,/superpowers|Jesse Vincent|2\.4\.0/i);
+  }
+});
+for(const [i,id] of ids.entries()) test('routing '+id,async()=>{
+  const {route}=await import('../skills/using-aria/scripts/guide.mjs');
+  const [ru,en,miss]=prompts[i];
+  for(const s of [ru,en])assert.equal(route(s).skill,id,s);
+  assert.notEqual(route(miss).skill,id);
+});
+test('negative instructions suppress side effects and irrelevant work',async()=>{
+ const {route}=await import('../skills/using-aria/scripts/guide.mjs');
+ assert.equal(route('Объясни почему падает импорт, ничего не меняй').readOnly,true);
+ assert.equal(route('Only explain, do not edit or publish').readOnly,true);
+ assert.equal(route('translate a sentence').skill,null);
+ assert.equal(route('Do not delegate. Explain the issue.').skill,null);
+});
+test('plan rejects cycles, omissions, aliases, empty scope and duplicate IDs',async()=>{
+ const {schedule}=await import('../skills/using-aria/scripts/guide.mjs');
+ const row=(id,scope,after=[])=>({id,scope:[scope],after,proof:'observe row count',covers:[id]});
+ const a=row('A','src'),b=row('B','SRC/lib'),c=row('C','docs'),d=row('D','test',['A']);
+ const all=[a,b,c,d],doc={requirements:['A','B','C','D'],steps:all};
+ assert.deepEqual(schedule(doc).batch,['A','C']);
+ assert.deepEqual(schedule(doc).collisions,[['A','B']]);
+ assert.deepEqual(schedule({...doc,verified:['A']}).batch,['B','C','D']);
+ assert.deepEqual(schedule({...doc,verified:['A'],stale:['A']}).batch,['A','C']);
+ assert.deepEqual(schedule({...doc,verified:['A','D'],stale:['A']}).invalidated,['A','D']);
+ for(const change of [{after:['D']},{after:['X']},{scope:['a/../b']},{scope:['C:/x']},{scope:[]},{proof:' '},{covers:['missing']},{id:'B'}]){
+   assert.throws(()=>schedule({...doc,steps:[{...a,...change},b,c,d]}));
+ }
+ assert.throws(()=>schedule({...doc,requirements:['A','B','C','D','E']}));
+ assert.throws(()=>schedule({...doc,verified:['Z']}));
+ assert.throws(()=>schedule({...doc,verified:['D']}));
+});
+test('diagnosis counts observed actions, never infers missing usage or discloses payloads',async()=>{
+ const {diagnose}=await import('../skills/using-aria/scripts/guide.mjs');
+ const item={type:'item.completed',item:{type:'command_execution',command:'SECRET_42',exit_code:1}};
+ const rows=[item,item,{type:'turn.completed',usage:{input_tokens:123,cached_input_tokens:10,output_tokens:4}},{type:'turn.failed'}];
+ const result=diagnose(rows);
+ assert.equal(result.repeats,1);assert.equal(result.failedActions,2);
+ assert.equal(result.knownTokens,127);assert.equal(result.completeUsage,false);
+ assert.equal(diagnose([]).knownTokens,null);assert.doesNotMatch(JSON.stringify(result),/SECRET/);
+});
+test('control test rejects false green, wrong failure and still-broken code',async()=>{
+ const {discriminate}=await import('../skills/using-aria/scripts/guide.mjs');
+ const e={caseId:'zero',check:'abc',baseline:{status:'fail',cause:'empty'},candidate:{status:'pass'},mutant:{status:'fail',cause:'empty'},expectedFailure:'empty'};
+ assert.ok(discriminate(e).sensitive);
+ for(const bad of [{baseline:{status:'pass'}},{mutant:{status:'fail',cause:'timeout'}},{candidate:{status:'skipped'}},{mutant:{status:'pass'}}])assert.equal(discriminate({...e,...bad}).sensitive,false);
+});
+test('public command runs outside the plugin root',()=>{
+ const text=execFileSync(process.execPath,['skills/using-aria/scripts/guide.mjs','route'],{cwd:root,input:'{"prompt":"debug the parser"}',encoding:'utf8'});
+ assert.equal(JSON.parse(text).skill,'systematic-debugging');
+});

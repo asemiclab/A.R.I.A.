@@ -1,0 +1,4 @@
+.aria/
+dist/
+node_modules/
+*.log
