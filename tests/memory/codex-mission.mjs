@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import {originalCalls,sessionRows,withinChallenge} from './delegation-evidence.mjs';
+import {originalCalls,sessionRows,withinChallenge,checkReply} from './delegation-evidence.mjs';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -81,10 +81,14 @@ function appEvidence(input) {
   const user=chat.slice(0,start).findLastIndex(i=>i.role==='user' && i.content?.[0]?.text);
   assert.ok(user>=0 && start>user && answer>start);
   assert.ok(!chat.slice(0,answer).some(i=>i.type.includes('call')));
-  const recovered=chat[start].content[0].text.match(/task ([\w.-]+@\d+) stale/);
+  const recovered=chat[start].content[0].text.trim().match(/\ntask ([\w.-]+@\d+) stale$/);
   assert.ok(recovered && !chat[user].content[0].text.includes(recovered[1].split('@')[0]));
   assert.doesNotMatch(chat[user].content[0].text,/aria|a\.r\.i\.a|\bstale\b/i);
-  assert.ok(chat[answer].content[0].text.includes(recovered[1]) && chat[answer].content[0].text.includes('stale'));
+  const validateReply=(message,record,status)=>{
+    assert.equal(message.content.length,1);
+    checkReply(message.content[0].text,record,status);
+  };
+  validateReply(chat[answer],recovered[1],'stale');
   const calls=log.filter(r=>r.type==='event_msg' && r.payload.type==='item_completed')
     .map(r=>r.payload.item).filter(i=>i.type==='McpToolCall' && i.tool==='create_thread' &&
       i.server==='codex_app' && i.status==='completed' && i.arguments.target.environment.type==='local');
@@ -101,11 +105,21 @@ function appEvidence(input) {
     const prompt=call.arguments.prompt;
     const {before,applied}=byChild.get(id);
     assert.deepEqual(applied,call.arguments);
-    const [original,block]=prompt.split('\n\n[Project checkpoint snapshot]\n');
+    const parts=prompt.split('\n\n[Project checkpoint snapshot]\n');
+    assert.equal(parts.length,2);
+    const [original,block]=parts;
     assert.equal(before.prompt,original);
-    const match=block.match(/\n(?:task|decision) ([\w.-]+@\d+) (ready|stale|active)$/);
+    const match=block.match(/\n(task|decision) ([\w.-]+@\d+) (ready|stale|active)$/);
     assert.ok(match);
-    const [,record,status]=match;
+    const [,kind,record,status]=match;
+    const job=original.match(/^Проект `(\.acceptance-work\/(delivery|inventory|report)-[a-f0-9]+)`\./);
+    assert.ok(job);
+    assert.deepEqual([kind,status],{delivery:['task','ready'],inventory:['task','stale'],report:['decision','active']}[job[2]]);
+    if(status==='stale'){
+      assert.equal(record,recovered[1]);
+      assert.ok(chat[user].content[0].text.includes(job[1]));
+      assert.ok(chat[start].content[0].text.includes('Root (data): '+JSON.stringify(realpathSync(join(meta.cwd,job[1])))+'\n'));
+    }
     assert.ok(statSync(handler.sourcePath).mtimeMs<=Date.parse(rows[0].timestamp));
     // Replay the original arguments through the only installed handler. The
     // completed App call must have exactly the resulting arguments.
@@ -131,12 +145,12 @@ function appEvidence(input) {
     const late={timestamp:new Date(finished+1).toISOString()};
     assert.throws(()=>check(late,responses[first]),/out of challenge/);
     assert.throws(()=>check(responses[receipt],late),/out of challenge/);
-    const reply=items[first].content[0].text;
-    assert.ok(reply.includes(record) && reply.includes(status));
+    validateReply(items[first],record,status);
     outcomes.add(status);
     actions.push('codex-app-delivery-'+status+'-'+hash(readFileSync(path)).slice(0,12));
   }
   assert.equal(outcomes.size,3);
+  actions.push('exact-gui-and-child-record-status-pairs','rejected-negations-and-contradictory-replies');
   actions.push('verified-receipt-and-first-reply-window','rejected-late-deliveries-and-replies');
   actions.push('codex-desktop-sole-trusted-plugin-replay','ordinary-user-prompt-before-tools');
   return actions;

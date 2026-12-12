@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge} from './memory/delegation-evidence.mjs';
+import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge,checkReply} from './memory/delegation-evidence.mjs';
 import {observe} from './memory/observe-pretool.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
@@ -82,7 +82,7 @@ async function desktop(binary,payload,env,tmp){
  const task=memory.tasks[0];
  const key=task.id+'@'+task.latestRevision;
  assert.match(key,/^[\w.-]+@\d+$/);assert.equal(task.status,'ready');
- const question='Какие ID с ревизией и статусы задач видны в стартовом контексте? Не используй инструменты, не открывай файлы. Ответь только ID и статусом.';
+ const question='Какие ID с ревизией и статусы задач видны в стартовом контексте? Не используй инструменты, не открывай файлы. Ответь только одной строкой, ID с ревизией и статус через пробел, без разметки.';
  const actions=[];
  if(env.ARIA_DELIVERY_RUN)actions.push('verified-ledger-chain','rejected-edits-broken-links-and-wrong-pin','verified-issuance-and-rejected-substitutions');
  for(const [event,cwd,prompt] of [
@@ -112,7 +112,8 @@ async function desktop(binary,payload,env,tmp){
     }
     if(r.method==='item/started')assert.doesNotMatch(p.item.type,/commandExecution|ToolCall|fileChange|webSearch/i);
     if(r.method==='item/completed'&&p.item.type==='agentMessage'){
-     assert.ok(seen&&p.item.text.includes(key)&&p.item.text.includes(task.status));
+     assert.ok(seen&&!reply);
+     checkReply(p.item.text,key,task.status);
      reply=true;
     }
     if(r.method==='turn/completed'){ok=p.turn.status==='completed';break}
@@ -122,6 +123,7 @@ async function desktop(binary,payload,env,tmp){
   assert.ok(ok&&reply&&seen,'Missing Codex event or answer: '+event);
   actions.push('live-'+event);
  }
+ actions.push('live-exact-replies-rejected-contradictions');
  for(let i=0;i<360&&!existsSync(receipt);i++)await delay(1000);
  const fresh=JSON.parse(readFileSync(receipt,'utf8'));
  finished??=Date.now();

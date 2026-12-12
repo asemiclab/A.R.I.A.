@@ -14,6 +14,22 @@ function inOrder(rows,...events){
  }
 }
 
+// Require the entire first message to be one record-status pair. Never
+// accept an explanation, a negative, a second pair or a partial ID.
+export function checkReply(text,record,status){
+ const validate=value=>{
+  assert.equal(typeof value,'string');
+  const pair=/^([\w.-]+@\d+)(?:[ \t]+|[ \t]*[-—–:][ \t]*)(ready|stale|active)\.?$/.exec(value.trim());
+  assert.deepEqual(pair?.slice(1),[record,status],'Expected one exact record and status');
+ };
+ validate(text);
+ const wrong=status==='ready'?'stale':'ready';
+ for(const contradiction of [record+' не '+status,record+' '+wrong+'\nOTHER@1 '+status,
+   record+' '+status+' (actually '+wrong+')','OTHER'+record+' '+status,record+' '+wrong]){
+  assert.throws(()=>validate(contradiction),/Expected one exact/);
+ }
+}
+
 export function sessionPath(home,file){
  const root=join(realpathSync(home),'sessions');
  assert.equal(realpathSync(root),root);
