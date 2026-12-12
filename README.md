@@ -1,63 +1,95 @@
-# ARIA 3.0.0
+[Русский](README.ru.md) · [Install](#install-aria) · [Try the demos](#try-it-without-codex) · [Benchmark](BENCHMARK.md) · [Download v3.0.0](https://github.com/asemiclab/ARIA/releases/tag/v3.0.0)
 
-Плагин Asemic Lab для Codex. ARIA помогает восстановить задачу после перерыва, спланировать изменения, проверить результат и показать, какие решения ещё должен принять владелец. Сервера и внешней базы данных не требуется.
+![Asemic Lab — ARIA 3.0.0 for Codex. Project memory and code review.](examples/aria.png)
 
-## Установка из GitHub
+# ARIA for Codex
 
-Нужны Git, Node.js 20.12+ и Codex CLI с командами plugin. Для первой установки выполните в профиле, который использует Codex App.
+**Can you still trust yesterday’s passing test?** A teammate changed `sum.cjs` overnight. You open a fresh Codex chat and ask whether you can ship. ARIA checks the current files against the last verified snapshot and tells you which checks to rerun.
 
-```powershell
+ARIA is an open-source plugin for OpenAI Codex. It keeps decisions and checkpoints in your Git project, so you can resume work across chats, hand off a task and review the evidence behind “done.” No separate server or database is required.
+
+## Try it without Codex
+
+You need Git and Node.js 20.12+. Both demos run offline after cloning. They create temporary Git projects, run the plugin’s own commands, assert the results and clean up. No npm install or API key is needed.
+
+```sh
+git clone https://github.com/asemiclab/ARIA.git
+cd ARIA
+node examples/acceptance.mjs
+```
+
+The demo tests `sum([])`, then removes the initial value from `reduce`. Watch what happens to the passing result.
+
+```text
+sum([]) returned 0  → needs_review
+Changed sum.cjs     → stale
+Re-ran the test     → blocked
+```
+
+The first test passed. Independent review is still pending. Changing the code invalidates that run. Repeating the test exposes the bug.
+
+Run `node examples/memory.mjs` to see what carries over between sessions.
+
+```text
+77  → ready  •  Checkpoint still matches
+79  → stale  •  Changed file stock.txt
+CSV → JSON  → conflict  •  Format change needs approval
+```
+
+Here `ready` means the saved checkpoint still matches. Technical acceptance has its own status. You decide whether to release.
+
+## Install ARIA
+
+For a first install, use a Codex CLI with plugin support and the same profile as Codex App.
+
+```sh
 codex plugin marketplace add https://github.com/asemiclab/ARIA.git --ref v3.0.0
 codex plugin add aria@aria-dev
 codex plugin list
 ```
 
-Для обновления закреплённой версии сохраните текущий адрес и ревизию источника aria-dev, резервную копию config.toml и привязок aria-projects в каталоге Codex. Если aria-dev указывает на предыдущий выпуск этого плагина, выполните `codex plugin marketplace remove aria-dev` перед командами выше. Убедитесь, что aria@aria-dev включён и имеет версию 3.0.0. Откройте новый чат и проверьте обработчики. Для отката повторите смену источника со старой ревизией. Записи проекта остаются в рабочем репозитории.
+Confirm `aria@aria-dev` is enabled at `3.0.0`. Review the [three hook commands](skills/using-aria/scripts/codex-hooks.json) before trusting them. [ZIP install, upgrades and rollback](INSTALL.md)
 
-## Установка из ZIP
+### Try a handoff
 
-Сверьте SHA-256 по файлу рядом с ZIP. Распакуйте поставку в отдельную постоянную папку, например X:/Tools/aria-3. В ней должны находиться LICENSE и скрытые каталоги манифестов. Пример для отдельного профиля сохраняет рабочий источник aria-dev.
+1. Pick a file you have actually checked. For example, after checking your README, ask Codex to “Save checkpoint T1 for README.md. I verified the installation steps. Next, check the upgrade instructions.”
+2. Edit the file. Open a new chat at the same Git root and ask “Where did we leave off? Check which inputs changed before continuing.”
+3. Look for `stale` and the changed file. For a delegated chat, [bind the project first](INSTALL.md#delegate-to-a-local-chat).
 
-```powershell
-$env:CODEX_HOME = Join-Path $HOME '.codex-aria3-trial'
-codex plugin marketplace add X:/Tools/aria-3
-codex plugin add aria@aria-dev
-codex plugin list
-```
+## When is ARIA useful?
 
-Переменная задаётся только для текущего процесса и его потомков. Профиль без входа может потребовать отдельной авторизации. Не копируйте файлы учётных данных. Проверьте версию и каталог установленной копии. Для отката закройте тестовый терминал и используйте исходный профиль. Плагин не перезаписывает историю предыдущей версии.
-
-## Первый запуск
-
-Проверьте команды обработчиков в настройках Codex, прежде чем им доверять. SessionStart читает сводку из Git-проекта, UserPromptSubmit распознаёт один вложенный проект в обратных кавычках и может предложить навык. Для передачи в дочерний чат нужен PreToolUse и отдельная [привязка](skills/using-aria/references/project-memory.md). После обновления откройте новый родительский чат. Подключение только к репозиторию без записей не создаёт память.
-
-Откройте проект с сохранённой задачей и спросите «На чём остановились? Ничего не меняй». Сверьте статус и файлы перед продолжением. Для проверки пустого проекта в PowerShell используйте путь из установленного плагина.
-
-```powershell
-$codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.0.0'
-node "$plugin/skills/using-aria/scripts/memory.mjs" context
-node "$plugin/skills/verification-before-completion/scripts/acceptance.mjs" --help
-```
-
-## От идеи до решения
-
-| Задача | Навыки |
+| You need to… | What ARIA checks |
 |---|---|
-| Уточнить границы, составить и выполнить план | brainstorming, writing-plans, executing-plans |
-| Найти сбой, проверить исправление и готовность | systematic-debugging, test-driven-development, verification-before-completion |
-| Получить и проверить замечания | requesting-code-review, receiving-code-review |
-| Разделить работу и сохранить изменения | subagent-driven-development, dispatching-parallel-agents, using-git-worktrees, finishing-a-development-branch |
-| Восстановить контекст, разобрать сессию, добавить навык | using-aria, diagnosing-aria, writing-skills |
+| Resume a task after a break | File hashes and active decisions for the saved checkpoint. |
+| Switch an agreed export from CSV to JSON | The proposed value against the approved decision for that topic and key. |
+| Delegate to a local Codex chat | The destination binding and project scope before adding IDs, revisions and statuses. |
+| Accept a change | Which requirements have test evidence, open review findings or outstanding manual observations for this snapshot. |
 
-[Команды маршрутизации, плана и диагностики](skills/using-aria/references/guide.md) · [Решения, ограничения и история](skills/using-aria/references/project-memory.md) · [Запускаемый пример проверяемой приёмки](skills/verification-before-completion/references/acceptance.md).
+[Explore the 15 skills](INSTALL.md#the-15-skills) · [Read the demo code](examples/) · [Inspect a real acceptance contract](examples/acceptance.mjs)
 
-## Данные и права
+## How does it compare?
 
-Локальные записи решений и этапов находятся в docs/aria/memory внутри рабочего проекта. Они могут содержать имя пользователя и идентификаторы сеанса. Проверьте их перед публикацией. Состояние приёмки хранится в .aria/acceptance. До выполнения проверки прочитайте команды контракта, поскольку они запускаются с правами текущего пользователя. Независимое ревью передаёт внешнему клиенту перечисленные исходники, измерения и замечания. Проверьте объём и разрешение владельца. Техническая готовность не даёт разрешения на выпуск.
+We ran **225 sessions** across three rounds of development scenarios. The final round used 15 tasks twice per setup. It isolated skill instructions, with tools, hooks and shared memory disabled.
 
-## Границы поставки
+| Final round | Correct answers | Total tokens | Mean time |
+|---|---:|---:|---:|
+| Codex alone | 30/30 | 340,505 | 5.59 s |
+| Codex + Superpowers 7.0.2 | 28/30 | 408,612 | 5.49 s |
+| **Codex + ARIA** | **28/30** | **351,501** | **5.73 s** |
 
-Основной клиент — Codex. Манифест Claude Code предусмотрен для проверки совместимости. Живая приёмка других клиентов в этой версии не заявлена. Для сборки из исходников нужны PowerShell 7.2+ и скрипт scripts/package-local.ps1. Пакет не содержит испытательные сценарии и инструменты сборки.
+ARIA used **14.0% fewer tokens than Superpowers** at the same score. Codex alone scored highest and used the fewest tokens. These results cover short decisions with the relevant evidence already in the prompt. The two demos above exercise what changes **between** sessions.
 
-© 2026 Asemic Lab. [Apache License 2.0](LICENSE) · [NOTICE](NOTICE).
+[All 15 scenarios and misses](BENCHMARK.md) · [225 rows of data](examples/runs.csv) · Recalculate with `node examples/compare.mjs`.
+
+### Release checks
+
+- **107/107 tests** passed on the extracted v3.0.0 package, including compatibility with v2.4.0 records. [Linux build and tests](https://github.com/asemiclab/ARIA/actions/runs/49028774341)
+- **One ordinary chat and three delegated chats** in Codex App received the expected project status before the first tool call. [Test conditions](BENCHMARK.md#plugin-checks)
+
+## Data and review
+
+Project records live in `docs/aria/memory` and acceptance history in `.aria/acceptance`. Inspect them before sharing. Codex may send context to its model. Independent review sends selected source files and evidence to the chosen CLI. Obtain permission and check the file list first.
+
+**Did ARIA catch a stale result for you?** Star the repository to help other Codex users find it. If you found a case it missed, [open an issue](https://github.com/asemiclab/ARIA/issues/new) with a small, sanitized reproduction and the expected and actual statuses.
+
+© 2026 Asemic Lab · [Apache 2.0](LICENSE) · [NOTICE](NOTICE) · [GitVerse](https://gitverse.ru/asemiclab/ARIA)
