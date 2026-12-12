@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import {originalCalls} from './delegation-evidence.mjs';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -36,7 +37,7 @@ const env=process.env;
 // Opt in by naming the local transcript files explicitly. Never scan
 // the user's history or publish transcripts, project IDs or prompt text.
 function appEvidence(input) {
-  const {parent,children,plugin,hooks,home,gui}=JSON.parse(input);
+  const {parent,children,plugin,hooks,home,gui,nonce}=JSON.parse(input);
   const hash=content=>createHash('sha256').update(content).digest('hex');
   for(const name of ['codex-memory.mjs','codex-hooks.json','memory.mjs']){
     const relative='skills/using-aria/scripts/'+name;
@@ -44,6 +45,7 @@ function appEvidence(input) {
   }
   const read=path=>readFileSync(path,'utf8').trim().split('\n').map(line=>JSON.parse(line));
   const log=read(parent);
+  const byChild=originalCalls(log,nonce);
   const meta=log.find(r=>r.type==='session_meta').payload;
   const origin=meta.id;
   assert.equal(meta.originator,'Codex Desktop');
@@ -91,7 +93,10 @@ function appEvidence(input) {
     const call=calls.find(i=>JSON.parse(i.result.content[0].text).threadId===id);
     assert.ok(call);
     const prompt=call.arguments.prompt;
+    const {before,applied}=byChild.get(id);
+    assert.deepEqual(applied,call.arguments);
     const [original,block]=prompt.split('\n\n[Project checkpoint snapshot]\n');
+    assert.equal(before.prompt,original);
     const match=block.match(/\n(?:task|decision) ([\w.-]+@\d+) (ready|stale|active)$/);
     assert.ok(match);
     const [,record,status]=match;
@@ -99,7 +104,7 @@ function appEvidence(input) {
     // Replay the original arguments through the only installed handler. The
     // completed App call must have exactly the resulting arguments.
     const request={hook_event_name:'PreToolUse',cwd:meta.cwd,tool_name:'mcp__codex_app__create_thread',
-      tool_input:{...call.arguments,prompt:original}};
+      tool_input:before};
     const output=spawnSync(handler.command,{shell:true,cwd:meta.cwd,encoding:'utf8',
       input:JSON.stringify(request),timeout:12000,env:{...process.env,CODEX_HOME:home,PLUGIN_ROOT:plugin}});
     assert.equal(output.status,0);

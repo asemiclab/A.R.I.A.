@@ -7,6 +7,8 @@ import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
+import {originalCalls} from './memory/delegation-evidence.mjs';
+import {observe} from './memory/observe-pretool.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
 // Keep session text and local paths out of the acceptance review packet.
@@ -43,9 +45,28 @@ async function desktop(binary,payload,env,tmp){
  // three real deliveries from the operator and bind the returned logs to
  // this invocation. Only the challenge and record hashes leave the verifier.
  const receipt=join(realpathSync(env.ARIA_LIVE_EXCHANGE),'receipt.json');
- const nonce=randomUUID(),started=Date.now();
- assert.ok(!existsSync(receipt));
- writeFileSync(join(env.ARIA_LIVE_EXCHANGE,'challenge.txt'),nonce,{flag:'wx'});
+ const challengeFile=join(env.ARIA_LIVE_EXCHANGE,'challenge.txt');
+ const zip=sha(readFileSync(join(payload,'..','aria-3.0.0.zip')));
+ let nonce=randomUUID(),started=Date.now(),finished=Infinity;
+ // A verifier-only revision need not consume a new set of user-approved chats.
+ // Require the original measured challenge, exact ZIP and delivery time interval.
+ // Even here the native app-server test below must observe all 3 live hooks anew.
+ if(env.ARIA_DELIVERY_RUN){
+  assert.match(env.ARIA_DELIVERY_RUN,/^\d{8}\.json$/);
+  const ledger=JSON.parse(readFileSync(join('.aria','acceptance','RELEASE-300',env.ARIA_DELIVERY_RUN))).event;
+  assert.equal(ledger.type,'checked');
+  const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
+  assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
+  const measured=find('desktop');
+  nonce=readFileSync(challengeFile,'utf8').trim();
+  assert.ok(measured.cases[0].actions.includes('challenge-'+nonce));
+  started=Date.parse(measured.started);finished=Date.parse(measured.finished);
+  assert.ok(started<finished);
+  console.log('Rechecking recorded App deliveries for identical ZIP',zip,env.ARIA_DELIVERY_RUN);
+ }else{
+  assert.ok(!existsSync(receipt));
+  writeFileSync(challengeFile,nonce,{flag:'wx'});
+ }
  const memory=JSON.parse(execFileSync(process.execPath,[join(plugin,'skills/using-aria/scripts/memory.mjs'),'context'],{cwd:target,env,encoding:'utf8'}));
  assert.equal(memory.tasks.length,1);
  const task=memory.tasks[0];
@@ -101,19 +122,23 @@ async function desktop(binary,payload,env,tmp){
   return readFileSync(file,'utf8').trim().split('\n').map(s=>JSON.parse(s));
  };
  const parent=load(fresh.parent);
+ const calls=originalCalls(parent,nonce);
  for(const path of fresh.children){
   const rows=load(path);
-  assert.ok(Date.parse(rows[0].timestamp)>=started);
+  assert.ok(Date.parse(rows[0].timestamp)>=started && Date.parse(rows[0].timestamp)<=finished);
   const child=rows.find(r=>r.type==='session_meta').payload;
   assert.equal(child.originator,'Codex Desktop');
   const call=parent.find(r=>r.type==='event_msg' && r.payload.type==='item_completed' &&
    r.payload.item.tool==='create_thread' && r.payload.item.server==='codex_app' &&
    r.payload.item.status==='completed' && JSON.parse(r.payload.item.result.content[0].text).threadId===child.id);
-  assert.ok(call && Date.parse(call.timestamp)>=started);
+  assert.ok(call && Date.parse(call.timestamp)>=started && Date.parse(call.timestamp)<=finished);
+  assert.equal(calls.get(child.id).callId,call.payload.item.id);
   const args=call.payload.item.arguments;
   assert.ok(args.prompt.split('\n\n[Project checkpoint snapshot]')[0].includes(nonce));
  }
- env.ARIA_CODEX_LIVE=JSON.stringify({...opt,parent:fresh.parent,children:fresh.children});
+ actions.push(...await observe(binary,base,source,calls,tmp,env));
+ actions.push(env.ARIA_DELIVERY_RUN?'revalidated-chat-delivery':'new-chat-delivery');
+ env.ARIA_CODEX_LIVE=JSON.stringify({...opt,parent:fresh.parent,children:fresh.children,nonce});
  const report=join(tmp,'delivery.json');
  execFileSync(process.execPath,['tests/memory/codex-mission.mjs'],{env:{...env,ARIA_PROJECT_REPORT_PATH:report},timeout:200000});
  const [entry]=JSON.parse(readFileSync(report)).cases;

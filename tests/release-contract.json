@@ -3,7 +3,7 @@
   "requirements": [
     {
       "id": "PACKAGE",
-      "expected": "Build an installable ARIA 3.0.0 ZIP twice, with 15 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. The independent ZIP command must work without Desktop transcripts. A separate mandatory Desktop command verifies the same distribution in a previously trusted profile with live startup and prompt responses and three real new local delegations made during that check. The operator creates those chats through the App for the check-specific challenge. Verify original arguments, transformed inputs, delivery and the first replies from the actual Codex App logs. Also validate an ordinary user chat. Comparative field trials remain separate.",
+      "expected": "Build an installable ARIA 3.0.0 ZIP twice, with 15 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. The independent ZIP command must work without Desktop transcripts. A separate mandatory Desktop command verifies the same distribution in a previously trusted profile. Observe fresh startup and prompt responses and three fresh PreToolUse events with their delivered inputs using the real Codex host and an isolated local recording endpoint. Match these against three new real local chats created by the operator during a measured Desktop challenge for this exact ZIP. For verifier-only edits revalidate the original operator-authorized challenge and its time window without repeatedly creating more chats. Verify original arguments, transformed inputs, delivery and the first replies from the actual Codex App logs. Also validate an ordinary user chat. Comparative field trials remain separate.",
       "files": [
         ".agents/plugins/marketplace.json",
         ".claude-plugin/marketplace.json",
@@ -90,7 +90,7 @@
     {
       "id": "desktop",
       "argv": ["node","tests/release-desktop.mjs"],
-      "files": ["tests/release-desktop.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs"],
+      "files": ["tests/release-desktop.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs","tests/memory/delegation-evidence.mjs","tests/memory/observe-pretool.mjs"],
       "timeoutMs": 900000,
       "cases": [
         {
