@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, realpathSync, readFileSync, mkdirSync, writeFileSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // A standalone, explicitly bound hook can use a pinned installed CLI.
@@ -20,10 +20,17 @@ function binding(workspace,action='--status',id) {
   // Resolve the profile before comparing, including junctions in its parents.
   const profile=realpathSync.native(home);
   const dir=join(profile,'aria-projects');
-  for(const path of [profile,dir]){
-    const rel=relative(workspace,path);
-    if(!isAbsolute(rel) && rel!=='..' && !rel.startsWith('..'+sep))
-      throw new Error('CODEX_HOME must be outside the workspace');
+  // A Codex project can start in a subdirectory or nested repository. Include
+  // every enclosing checkout, even one whose Git metadata cannot be parsed.
+  for(let root=workspace;;root=dirname(root)){
+    if(root===workspace || stat(join(root,'.git'))){
+      for(const path of [profile,dir]){
+        const rel=relative(root,path);
+        if(!isAbsolute(rel) && rel!=='..' && !rel.startsWith('..'+sep))
+          throw new Error('CODEX_HOME must be outside the workspace and enclosing checkouts');
+      }
+    }
+    if(root===dirname(root)) break;
   }
   const key=createHash('sha256').update(workspace).digest('hex');
   const file=join(dir,key+'.json');

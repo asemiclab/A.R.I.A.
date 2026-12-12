@@ -77,12 +77,13 @@ function delegate(p, changes={}, extra={}, args=[]) {
 test('binding refuses a profile inside its workspace, including through a junction',t=>{
   const p=project(t); p.seed();
   const home=join(p.root,'.codex');mkdirSync(home);
+  const sub=join(p.root,'src');mkdirSync(sub);
   const link=join(p.parent,'alias');symlinkSync(home,link,'junction');
   const orig=snapshot(p.root);
-  for(const path of [p.root,home,link]){
+  for(const [cwd,path] of [[sub,home],[sub,link],[p.root,p.root],[p.root,home],[p.root,link]]){
     for(const args of [['--bind','inside'],['--unbind']]){
       const r=spawnSync(process.execPath,[join(plugin,'skills/using-aria/scripts/codex-memory.mjs'),...args],
-        {env:{...process.env,CODEX_HOME:path},cwd:p.root,encoding:'utf8'});
+        {env:{...process.env,CODEX_HOME:path},cwd,encoding:'utf8'});
       assert.equal(r.status,1);
       assert.match(r.stderr,/outside the workspace/);
       assert.deepEqual(snapshot(p.root),orig);
