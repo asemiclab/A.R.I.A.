@@ -76,6 +76,11 @@ function childProject(cwd, prompt) {
   // could silently disappear and leave a seemingly unambiguous first choice.
   const parts=prompt.split('`');
   if(parts.length!==3) return;
+  // Only the quoted fragment may contain a path. Avoid resolving arbitrary
+  // prose as filesystem entries or falling back to the sender's repository.
+  if(/[\\/]/.test(parts[0]+parts[2]) ||
+     /(?:^|\s)(?:or|или|либо)\s*$/iu.test(parts[0]) ||
+     /^\s*(?:or|или|либо)(?:\s|$)/iu.test(parts[2])) return;
   const name=parts[1];
   if (!name || name.length>1024 || /^(?:[\\/]{2})|[\0\r\n<>|*?]/.test(name) ||
       name.split(/[\\/]/).includes('..')) return;
@@ -163,7 +168,7 @@ function delegate({cwd,hook_event_name,tool_name,tool_input:args}) {
      relative(realpathSync.native(process.argv[4]),base)!=='')) return;
   const target=childProject(base,args.prompt);
   // Never substitute a parent repository for an ambiguous or missing child.
-  if(!target && (args.prompt.includes('`') || !stat(join(base,'.git')))) return;
+  if(!target && (/[`\\/]/.test(args.prompt) || !stat(join(base,'.git')))) return;
   // A workspace binding does not grant access to neighbouring Git journals.
   if(profile && target && (!Array.isArray(profile.roots) ||
       !profile.roots.includes(realpathSync.native(target)))) return;

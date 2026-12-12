@@ -139,6 +139,12 @@ test('plugin binding survives relocation and does not change the workspace or us
   assert.equal(invoke({...target,projectId:'other'}),'');
   assert.equal(invoke({...target,environment:{type:'remote'}}),'');
   assert.equal(invoke(target,'`проект 1` or `../secret`'),'');
+  for(const prompt of ['Continue in `проект 1` or services/orders',
+    'services/orders or `проект 1`','`проект 1` или second','second or `проект 1`',
+    'Сравни `проект 1` с services\\orders','`проект 1` и ../second']){
+    assert.equal(invoke(target,prompt),'',prompt);
+    assert.equal(hook(p.parent,prompt),'',prompt);
+  }
   assert.equal(invoke(target,'Continue',p.root),'');
   env.PLUGIN_ROOT=join(home,'plugin vNext');
   for(const scripts of ['skills/using-aria/scripts','skills/verification-before-completion/scripts']){
@@ -164,6 +170,7 @@ test('plugin binding survives relocation and does not change the workspace or us
   assert.match(direct,/DR7@1 active/);
   assert.doesNotMatch(direct,/OTHER42|PRIVATE_/);
   assert.equal(invoke({...target,projectId:'other'},'Continue',p.root),'');
+  assert.equal(invoke(target,'Continue in services/orders',p.root),'');
   assert.equal(rootCommand(['--unbind']),'unbound');
   assert.equal(invoke(target,'Continue',p.root),'');
   assert.deepEqual(snapshot(p.parent),before);
