@@ -25,7 +25,6 @@ function Read-Manifest([string]$Name) {
 }
 
 $paths = Get-Content -LiteralPath "$PSScriptRoot/local-package-files.txt"
-if (Test-Path -LiteralPath "$root/CLAUDE.md") { $paths += 'CLAUDE.md' }
 foreach ($name in $paths) {
     if ($name -cnotmatch '^[A-Za-z0-9._/-]+$' -or $name -match '(^|/)\.{0,2}(/|$)') {
         throw "Unsafe package path: $name"

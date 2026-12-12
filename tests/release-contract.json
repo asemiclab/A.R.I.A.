@@ -3,7 +3,7 @@
   "requirements": [
     {
       "id": "PACKAGE",
-      "expected": "Build an installable ARIA 3.0.0 ZIP twice, with 15 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. Scope is technical acceptance of the distribution. Desktop transcripts and comparative field trials are separate release evidence.",
+      "expected": "Build an installable ARIA 3.0.0 ZIP twice, with 15 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. The independent ZIP command must work without Desktop transcripts. A separate mandatory Desktop command verifies the same distribution in a previously trusted profile with live startup and prompt responses and three real new local delegations made during that check. The operator creates those chats through the App for the check-specific challenge. Verify original arguments, transformed inputs, delivery and the first replies from the actual Codex App logs. Also validate an ordinary user chat. Comparative field trials remain separate.",
       "files": [
         ".agents/plugins/marketplace.json",
         ".claude-plugin/marketplace.json",
@@ -61,8 +61,6 @@
         "scripts/package-local.ps1",
         "tests/packaging/check.ps1",
         "tests/release-check.mjs",
-        "tests/release-desktop.mjs",
-        "tests/memory/codex-mission.mjs",
         "tests/acceptance/integration.test.mjs",
         "tests/acceptance/reviewer.test.mjs",
         "tests/acceptance/snapshot.test.mjs",
@@ -84,12 +82,22 @@
           "actions": [
             "rebuild-and-verify",
             "codex-install-and-list",
-            "live-sessionStart",
-            "live-userPromptSubmit",
-            "codex-desktop-sole-trusted-plugin-replay",
-            "ordinary-user-prompt-before-tools",
             "test-extracted-zip"
           ]
+        }
+      ]
+    },
+    {
+      "id": "desktop",
+      "argv": ["node","tests/release-desktop.mjs"],
+      "files": ["tests/release-desktop.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs"],
+      "timeoutMs": 900000,
+      "cases": [
+        {
+          "id": "delivery",
+          "requirement": "PACKAGE",
+          "expected": "pass",
+          "actions": ["live-sessionStart","live-userPromptSubmit","fresh-PreToolUse","codex-desktop-sole-trusted-plugin-replay","ordinary-user-prompt-before-tools"]
         }
       ]
     }

@@ -2,13 +2,15 @@ import {spawn,execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
-import {readFileSync,realpathSync} from 'node:fs';
+import {readFileSync,realpathSync,writeFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
 // Keep session text and local paths out of the acceptance review packet.
-export async function desktop(binary,payload,env,tmp){
+async function desktop(binary,payload,env,tmp){
  const opt=JSON.parse(env.ARIA_CODEX_LIVE);
  const home=realpathSync(env.CODEX_HOME);
  assert.equal(realpathSync(opt.home),home);
@@ -37,6 +39,13 @@ export async function desktop(binary,payload,env,tmp){
   }
  }
  validate(hooks);
+ // create_thread belongs to the Desktop UI, not the standalone CLI. Request
+ // three real deliveries from the operator and bind the returned logs to
+ // this invocation. Only the challenge and record hashes leave the verifier.
+ const receipt=join(realpathSync(env.ARIA_LIVE_EXCHANGE),'receipt.json');
+ const nonce=randomUUID(),started=Date.now();
+ assert.ok(!existsSync(receipt));
+ writeFileSync(join(env.ARIA_LIVE_EXCHANGE,'challenge.txt'),nonce,{flag:'wx'});
  const memory=JSON.parse(execFileSync(process.execPath,[join(plugin,'skills/using-aria/scripts/memory.mjs'),'context'],{cwd:target,env,encoding:'utf8'}));
  assert.equal(memory.tasks.length,1);
  const task=memory.tasks[0];
@@ -81,11 +90,48 @@ export async function desktop(binary,payload,env,tmp){
   assert.ok(ok&&reply&&seen,'Missing Codex event or answer: '+event);
   actions.push('live-'+event);
  }
+ for(let i=0;i<360&&!existsSync(receipt);i++)await delay(1000);
+ const fresh=JSON.parse(readFileSync(receipt,'utf8'));
+ assert.equal(fresh.nonce,nonce);
+ assert.equal(new Set(fresh.children).size,3);
+ assert.equal(fresh.children.length,3);
+ const sessions=realpathSync(join(home,'sessions'))+sep;
+ const load=file=>{
+  assert.ok(realpathSync(file).startsWith(sessions));
+  return readFileSync(file,'utf8').trim().split('\n').map(s=>JSON.parse(s));
+ };
+ const parent=load(fresh.parent);
+ for(const path of fresh.children){
+  const rows=load(path);
+  assert.ok(Date.parse(rows[0].timestamp)>=started);
+  const child=rows.find(r=>r.type==='session_meta').payload;
+  assert.equal(child.originator,'Codex Desktop');
+  const call=parent.find(r=>r.type==='event_msg' && r.payload.type==='item_completed' &&
+   r.payload.item.tool==='create_thread' && r.payload.item.server==='codex_app' &&
+   r.payload.item.status==='completed' && JSON.parse(r.payload.item.result.content[0].text).threadId===child.id);
+  assert.ok(call && Date.parse(call.timestamp)>=started);
+  const args=call.payload.item.arguments;
+  assert.ok(args.prompt.split('\n\n[Project checkpoint snapshot]')[0].includes(nonce));
+ }
+ env.ARIA_CODEX_LIVE=JSON.stringify({...opt,parent:fresh.parent,children:fresh.children});
  const report=join(tmp,'delivery.json');
  execFileSync(process.execPath,['tests/memory/codex-mission.mjs'],{env:{...env,ARIA_PROJECT_REPORT_PATH:report},timeout:200000});
  const [entry]=JSON.parse(readFileSync(report)).cases;
  assert.equal(entry.status,'passed');
  for(const label of ['ready','stale','active'])assert.ok(entry.actions.some(a=>a.startsWith('codex-app-delivery-'+label+'-')));
  for(const label of ['codex-desktop-sole-trusted-plugin-replay','ordinary-user-prompt-before-tools'])assert.ok(entry.actions.includes(label));
- return [...actions,...entry.actions];
+ return [...actions,'fresh-PreToolUse','challenge-'+nonce,...entry.actions];
 }
+
+const tmp=mkdtempSync(join(tmpdir(),'aria-live-'));
+try{
+ const env={...process.env};
+ const dir=join(tmp,'build');
+ execFileSync('pwsh',['-NoProfile','-NonInteractive','-File','tests/packaging/check.ps1','-Destination',dir],{env,stdio:'inherit'});
+ const actions=await desktop(realpathSync(env.ARIA_CODEX_BIN),join(dir,'payload'),env,tmp);
+ console.log(actions);
+ if(env.ARIA_PROJECT_REPORT_PATH)writeFileSync(env.ARIA_PROJECT_REPORT_PATH,JSON.stringify({
+  schema_version:1,verification_id:env.ARIA_PROJECT_VERIFICATION_ID,candidate_digest:env.ARIA_PROJECT_CANDIDATE_DIGEST,
+  cases:[{id:'delivery',status:'passed',actual:'pass',actions}]
+ }));
+}finally{rmSync(tmp,{force:true,recursive:true})}
