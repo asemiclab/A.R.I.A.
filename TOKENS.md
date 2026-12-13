@@ -2,6 +2,10 @@
 
 # How many tokens does A.R.I.A. save?
 
+**[3.1.0 Stable verification](benchmarks/rc6/tokens-stable.json)**. We repeated the same test using the final plugin ZIP. The 40 synthetic outputs contained 2,189,295 tokens. The summaries contained 11,006 (−99.50%). The median reduction was 97.44%. 39 of 40 outputs shrank. The summaries retained all 120 explicitly marked error lines. Only the plugin instructions and checksums changed since RC6. Two RC6 runs and separate Codex session measurements follow.
+
+Stable ZIP SHA-256 · `ac1c1323e1bd0548d0d8261e514fae9c6e1578ca9b747222bfbdd1cf08929278`
+
 A failed build often leaves a developer looking for three things in thousands of lines of output — the exit code, the error and the surrounding evidence. The `run` command keeps the log locally and sends a summary to the conversation. You can ask for more lines when you need them. Each additional lookup uses tokens.
 
 | Measurement | Baseline | A.R.I.A. 3.1.0 | Change |

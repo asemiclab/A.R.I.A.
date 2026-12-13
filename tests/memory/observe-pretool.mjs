@@ -25,9 +25,29 @@ if(process.argv[2]==='--fixture'){
  }
 }
 
+// Select a model for the ephemeral CLI checks without editing the Desktop profile.
+export function appServerArgs(env){
+ const model=env.ARIA_LIVE_MODEL;
+ if(!model)return ['app-server'];
+ assert.match(model,/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/);
+ return ['app-server','-c','model='+JSON.stringify(model),'-c','model_reasoning_effort="low"'];
+}
+
 export async function observe(binary,cwd,source,calls,tmp,env){
+ // Retry a formatting mismatch only before any hook has fired. Never retry
+ // a failed hook or an incorrect delivery. Each attempt has its own sink.
+ for(let attempt=0;attempt<2;attempt++){
+  try{return await observeOnce(binary,cwd,source,calls,tmp,env)}
+  catch(error){
+   if(attempt||error.code!=='ARIA_RECORDER_FORMAT')throw error;
+   console.log('Recorder input format rejected before the first hook. Starting a fresh isolated session.');
+  }
+ }
+}
+
+async function observeOnce(binary,cwd,source,calls,tmp,env){
  const output=join(tmp,'received-'+randomUUID()+'.jsonl');
- const flags=['app-server','--disable','apps','--disable','shell_tool','--disable','unified_exec','-c','project_doc_max_bytes=0',
+ const flags=[...appServerArgs(env),'--disable','apps','--disable','shell_tool','--disable','unified_exec','-c','project_doc_max_bytes=0',
   '-c','mcp_servers.codex_app.command='+JSON.stringify(process.execPath),
   '-c','mcp_servers.codex_app.args='+JSON.stringify([fileURLToPath(import.meta.url),'--fixture',output]),
   '-c','mcp_servers.codex_app.enabled=true','-c','mcp_servers.codex_app.default_tools_approval_mode="approve"'];
@@ -51,8 +71,11 @@ export async function observe(binary,cwd,source,calls,tmp,env){
    if(r.id===2)send('turn/start',3,{threadId:r.result.thread.id,input:[{type:'text',text:prompt,text_elements:[]}]});
    if(r.method==='rawResponseItem/completed'&&p.item.type==='custom_tool_call'){
     if(!originalSeen && p.item.name==='exec' && p.item.input.trim().replace(/;$/,'')===inspect)continue;
-    assert.ok(!originalSeen && p.item.name==='exec' && p.item.input.trim()===program,
-      'Require one exact literal tool batch before hook execution');
+    if(originalSeen || p.item.name!=='exec' || p.item.input.trim()!==program){
+     const error=new Error('Require one exact literal tool batch before hook execution');
+     if(!originalSeen&&!hooks.size&&!confirmed.size)error.code='ARIA_RECORDER_FORMAT';
+     throw error;
+    }
     assert.ok(!p.item.input.includes('[Project checkpoint snapshot]'));
     originalSeen=true;
    }

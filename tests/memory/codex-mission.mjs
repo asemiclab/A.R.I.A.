@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import {originalCalls,sessionRows,withinChallenge,checkReply} from './delegation-evidence.mjs';
+import {boundScope,verifyDirect,verifyEnvelope,verifyTiming,checkFirstTurnControls} from './direct-delivery.mjs';
+import {missionGui,replayGui} from '../packaging/gui-check.mjs';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
@@ -36,8 +38,10 @@ const env=process.env;
 // Opt in by naming the local transcript files explicitly. Never scan
 // the user's history or publish transcripts, project IDs or prompt text.
 function appEvidence(input) {
-  const {parent,children,plugin,hooks,home,gui,guiProof,nonce,started,finished}=JSON.parse(input);
+  const live=JSON.parse(input);
+  const {parent,children,plugin,hooks,home,gui,nonce,started,finished}=live;
   assert.equal(realpathSync(home),realpathSync(env.CODEX_HOME));
+  const guiProof=missionGui(live,env);
   for(const name of ['codex-memory.mjs','codex-hooks.json','memory.mjs']){
     const relative='skills/using-aria/scripts/'+name;
     assert.ok(readFileSync(join(plugin,relative)).equals(readFileSync(relative)));
@@ -45,14 +49,15 @@ function appEvidence(input) {
   const read=path=>sessionRows(home,path);
   assert.throws(()=>read(file),/Outside Codex sessions/);
   const log=read(parent);
-  withinChallenge(started,finished,log[0]);
   const byChild=originalCalls(log,nonce);
   const meta=log.find(r=>r.type==='session_meta').payload;
+  assert.equal(realpathSync(parent),realpathSync(env.ARIA_OPERATOR_LOG));
+  verifyDirect(log,byChild,{...boundScope(home,realpathSync(meta.cwd),env),nonce,start:started,end:finished});
   const origin=meta.id;
   assert.equal(meta.originator,'Codex Desktop');
   // hooks/list collected in the same profile and working folder. Reject any
   // competing registration, including the former standalone --delegate.
-  const [inventory]=JSON.parse(readFileSync(hooks,'utf8')).result.data;
+  const {inventory}=guiProof;
   assert.equal(realpathSync(inventory.cwd),realpathSync(meta.cwd));
   assert.deepEqual(inventory.errors,[]);
   assert.ok(!existsSync(join(home,'hooks.json')));
@@ -69,6 +74,7 @@ function appEvidence(input) {
   assert.equal(handler.matcher,'^mcp__codex_app__create_thread$');
   assert.ok(!handler.command.includes('--delegate'));
   const ordinary=read(gui);
+  checkFirstTurnControls(ordinary,false,guiProof.preamble);
   assert.equal(ordinary.fingerprint,guiProof.fingerprint);
   const regular=ordinary.find(r=>r.type==='session_meta').payload;
   assert.notEqual(regular.id,origin);
@@ -76,19 +82,13 @@ function appEvidence(input) {
   assert.equal(regular.cwd,meta.cwd);
   const chat=ordinary.filter(r=>r.type==='response_item').map(r=>r.payload);
   const answer=chat.findIndex(i=>i.role==='assistant');
-  const start=chat.findIndex(i=>i.role==='developer' && i.content?.[0]?.text?.startsWith('A.R.I.A 3.0.0 / automatic memory.mjs context.'));
+  const start=chat.findIndex(i=>i.role==='developer' && i.content?.[0]?.text?.startsWith('A.R.I.A 3.1.0 / automatic memory.mjs context.'));
   const user=chat.slice(0,start).findLastIndex(i=>i.role==='user' && i.content?.[0]?.text);
   assert.ok(user>=0 && start>user && answer>start);
-  const originalQuestion=chat[user].content[0].text.trim();
-  assert.equal(originalQuestion,guiProof.prompt);
-  const hook=inventory.hooks.find(h=>h.eventName==='userPromptSubmit');
-  const replay=spawnSync(hook.command,{shell:true,cwd:regular.cwd,encoding:'utf8',timeout:12000,
-    input:JSON.stringify({hook_event_name:'UserPromptSubmit',cwd:regular.cwd,prompt:originalQuestion}),
-    env:{...process.env,CODEX_HOME:home,PLUGIN_ROOT:plugin}});
-  assert.equal(replay.status,0);
-  const actualContext=JSON.parse(replay.stdout).hookSpecificOutput;
-  assert.equal(actualContext.hookEventName,'UserPromptSubmit');
-  assert.equal(chat[start].content[0].text.trim(),actualContext.additionalContext.trim());
+  const originalQuestion=chat[user].content[0].text;
+  const replay=replayGui(guiProof,originalQuestion,regular.cwd,
+    {...process.env,CODEX_HOME:home,PLUGIN_ROOT:plugin});
+  assert.equal(chat[start].content[0].text.trim(),replay.trim());
   assert.ok(!chat.slice(0,answer).some(i=>i.type.includes('call')));
   const recovered=chat[start].content[0].text.trim().match(/\ntask ([\w.-]+@\d+) stale$/);
   assert.ok(recovered && !chat[user].content[0].text.includes(recovered[1].split('@')[0]));
@@ -106,6 +106,7 @@ function appEvidence(input) {
   assert.equal(children.length,3);
   for(const path of children){
     const rows=read(path);
+    checkFirstTurnControls(rows,true,guiProof.preamble);
     const id=rows[0].payload.id;
     assert.equal(realpathSync(rows[0].payload.cwd),realpathSync(meta.cwd));
     assert.ok(id!==regular.id&&id!==origin);
@@ -144,13 +145,26 @@ function appEvidence(input) {
       !source.payload.input.includes(record.split('@')[0]));
     const responses=rows.filter(r=>r.type==='response_item');
     const items=responses.map(r=>r.payload);
-    const receipt=items.findIndex(i=>i.type==='function_call_output' && i.name==='create_thread' &&
-      i.output.includes('<source_thread_id>'+origin+'</source_thread_id>') &&
-      i.output.includes('<input>'+prompt+'</input>'));
+    const receipt=items.findIndex(i=>i.type==='function_call_output' && i.name==='create_thread');
     const first=items.findIndex(i=>i.role==='assistant');
     assert.ok(receipt>=0 && first>receipt && !items.slice(0,first).some(i=>i.type.endsWith('_call')));
-    const check=(delivery,answer)=>withinChallenge(started,finished,source,rows[0],delivery,answer);
+    assert.equal(items.slice(0,first).filter(i=>i.type==='function_call_output'&&i.name==='create_thread').length,1);
+    const envelope={calls:byChild,childId:id,origin,event:call,receipt:items[receipt]};
+    verifyEnvelope(envelope);
+    assert.throws(()=>verifyEnvelope({...envelope,event:{...call,id:'wrong-call'}}));
+    assert.throws(()=>verifyEnvelope({...envelope,receipt:{...items[receipt],namespace:'other'}}));
+    assert.throws(()=>verifyEnvelope({...envelope,receipt:{...items[receipt],output:items[receipt].output+' forged'}}));
+    assert.throws(()=>verifyEnvelope({...envelope,origin:'wrong-origin'}));
+    assert.ok(!items.slice(receipt+1,first).some(i=>i.role==='user'||i.type.endsWith('_call_output')));
+    const creation=log.find(r=>r.type==='event_msg'&&r.payload.type==='item_completed'&&r.payload.item===call);
+    assert.ok(creation&&creation.payload.item.id===byChild.get(id).callId);
+    const check=(delivery,answer,opened=rows[0])=>verifyTiming(started,finished,source,creation,opened,delivery,answer);
     check(responses[receipt],responses[first]);
+    const early={timestamp:new Date(creation.payload.started_at_ms-1).toISOString()};
+    withinChallenge(started,finished,source,early);
+    assert.throws(()=>check(early,early,early),/out of challenge/);
+    assert.throws(()=>check(early,responses[first]),/out of challenge/);
+    assert.throws(()=>check(responses[receipt],early),/out of challenge/);
     const late={timestamp:new Date(finished+1).toISOString()};
     assert.throws(()=>check(late,responses[first]),/out of challenge/);
     assert.throws(()=>check(responses[receipt],late),/out of challenge/);
@@ -159,9 +173,13 @@ function appEvidence(input) {
     actions.push('codex-app-delivery-'+status+'-'+rows.fingerprint.slice(0,12));
   }
   assert.equal(outcomes.size,3);
+  actions.push('verified-full-child-envelopes-and-call-bindings');
+  actions.push('verified-individual-creation-windows','rejected-in-batch-pre-creation-replies');
   actions.push('exact-gui-and-child-record-status-pairs','rejected-negations-and-contradictory-replies');
   actions.push('verified-receipt-and-first-reply-window','rejected-late-deliveries-and-replies');
   actions.push('codex-desktop-sole-trusted-plugin-replay','ordinary-user-prompt-before-tools');
+  actions.push('rejected-event-only-tools-gui-and-children','matched-desktop-and-model-first-replies');
+  actions.push('rejected-early-hints-gui-and-children');
   return actions;
 }
 const actions=['test-run'];

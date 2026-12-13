@@ -163,13 +163,16 @@ func TestWindowsIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := unpack(original, "0e9c66461285ea481a5b07177ad629d4dde535b023d5aeb67305d4e05725c297")
+	first, err := unpack(original, "ca638d084db3219694fda725ad4f81c9abdc34aeac9ee3de84e498af7626e9ce")
 	if err != nil || first.Version != next.Version || key(first) == key(next) {
-		t.Fatal("expected two distinct RC6 builds", err)
+		t.Fatal("expected distinct candidate and stable builds", err)
 	}
 	for _, p := range []bundle{first, next} {
 		if err = apply(home, p); err != nil {
 			t.Fatal(err)
+		}
+		if needsStable(home, p.Version, next) != (key(p) == key(first)) {
+			t.Fatal("stable upgrade offered to the wrong build")
 		}
 	}
 	rollback, err := previous(home)

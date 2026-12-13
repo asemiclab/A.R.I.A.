@@ -6,19 +6,19 @@
 
 **Find the failure in a long build log. Pick up where you left off in a fresh chat.** A.R.I.A. keeps decisions, checks and logs in your Git project. Codex gets a summary and can retrieve the exact lines it needs. When a file changes, the plugin flags stale evidence.
 
-**[3.1.0 RC6](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0-rc.6)** · [Windows x64](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/ARIA-3.1.0-RC6-Windows-x64.exe) · [macOS 13+ Intel and Apple Silicon](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/ARIA-3.1.0-RC6-macOS-Universal.zip) · [Plugin ZIP](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/aria-3.1.0.zip) · [Stable 3.0.0](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.0.0)
+**[3.1.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0)** · [Windows x64](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/ARIA-3.1.0-Windows-x64.exe) · [macOS 13+ Intel and Apple Silicon](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/ARIA-3.1.0-macOS-Universal.zip) · [Plugin ZIP](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/aria-3.1.0.zip) · [Previous release 3.0.0](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.0.0)
 
-Pre-release. Tested on Windows. The Mac app passed structural checks and still needs a native run. Installers have no publisher signature. [Checksums](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/SHA256SUMS.txt).
+Stable plugin. Tested on Windows. The Mac app passed structural checks and still needs a native run. Installers have no publisher signature. [Checksums](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/SHA256SUMS.txt).
 
 ## Where A.R.I.A. saves tokens
 
 | Workload | Before → after | Saved |
 |---|---:|---:|
-| Text of 40 synthetic command outputs → RC6 summaries, o200k_base | 2,189,295 → 10,997 | **99.50%** |
+| Text of 40 synthetic command outputs → Stable summaries, o200k_base | 2,189,295 → 11,006 | **99.50%** |
 | Total Codex input on five log tasks, 3.0.0 full log → 3.1.0 search | 200,455 → 144,044 | **28.14%** |
 | Total Codex input across 50 mixed tasks per version, 3.0.0 → 3.1.0 | 2,022,494 → 2,011,893 | **0.52%** |
 
-All 120 explicitly marked error lines survived. One short log grew in the summary. Uncached input rose 5.18% in the mixed study. Cost depends on caching and pricing. [See the calculations, trade-offs and reproduction steps](TOKENS.md).
+[Stable measurements](benchmarks/rc6/tokens-stable.json) · All 120 explicitly marked error lines survived. One short log grew in the summary. Uncached input rose 5.18% in the mixed study. Cost depends on caching and pricing. [See the calculations, trade-offs and reproduction steps](TOKENS.md).
 
 ## Find one failure in 1.5 MB
 
@@ -36,9 +36,11 @@ The demo creates a temporary repository. It finds a single error among 500,000 s
 
 Open the installer for your platform. Extract the archive first if needed. The local browser wizard checks Codex CLI, Git and Node.js 20.12+, then offers to enable the plugin. Restart Codex, review the three commands in Hooks and approve them if trusted. Start a fresh chat. Reopen setup to check for updates or roll back.
 
+If upgrading from RC6, run the new installer once. Both builds use version 3.1.0. The installer compares their contents and backs up the earlier package.
+
 ### Manual setup
 
-Install from a local checkout or the unpacked candidate ZIP. Use a fresh profile for a trial. Keep the installation directory.
+Install from a local checkout or the unpacked plugin ZIP. Use a fresh profile for a trial. Keep the installation directory.
 
 ```powershell
 $env:CODEX_HOME = Join-Path $HOME '.codex-aria-trial'

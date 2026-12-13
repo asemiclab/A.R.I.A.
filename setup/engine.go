@@ -229,8 +229,18 @@ func saveManager() error {
 	if matchingFiles(src, dest, paths) {
 		return nil
 	}
-	// Keep an existing manager. Never overwrite another executable.
-	if _, e = os.Lstat(dest); e == nil {
+	// Replace only the exact published Windows RC6 manager. Preserve custom copies.
+	if info, err := os.Lstat(dest); err == nil {
+		if runtime.GOOS == "windows" && info.Mode().IsRegular() && info.Size() == 8282112 {
+			old, err := os.ReadFile(dest)
+			if err == nil && hash(old) == "9b9b9102ce531dd783f2deb7afb349aaeb3ece9db962de0e786624b1d86e8113" {
+				next, err := os.ReadFile(src)
+				if err != nil {
+					return err
+				}
+				return atomicFile(dest, next, 0700)
+			}
+		}
 		return fmt.Errorf("existing setup retained: %s", dest)
 	}
 	if e = os.MkdirAll(filepath.Dir(dest), 0700); e != nil {

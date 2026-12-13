@@ -1,6 +1,6 @@
-# A.R.I.A. 3.1.0 RC6 · Installation
+# A.R.I.A. 3.1.0 Stable · Installation
 
-[Downloads](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0-rc.6) · [Checksums](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/SHA256SUMS.txt)
+[Downloads](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0) · [Checksums](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/SHA256SUMS.txt)
 
 Open the installer for your platform. Extract the archive first if needed. The local browser wizard checks Codex CLI, Git and Node.js 20.12+, then offers to enable the plugin. Restart Codex, review the three commands in Hooks and approve them if trusted. Start a fresh chat. Reopen setup to check for updates or roll back.
 
@@ -8,7 +8,7 @@ Check CODEX_HOME before confirming. The default is ~/.codex. Setup is saved in %
 
 [Overview](README.md) · [Русский](INSTALL.ru.md)
 
-Use Windows, Git, Node.js 20.12 or newer and a Codex CLI that supports plugins. Node.js 24+ is recommended for the optional SQLite FTS5 search. No npm install is needed. A separate Claude manifest is included. This candidate was tested with Codex on Windows.
+Use Windows, Git, Node.js 20.12 or newer and a Codex CLI that supports plugins. Node.js 24+ is recommended for the optional SQLite FTS5 search. No npm install is needed. A separate Claude manifest is included. This release was tested with Codex on Windows.
 
 ## Verify the package
 
@@ -16,7 +16,7 @@ Download the ZIP and its checksum from the same trusted release or local handoff
 
 ```powershell
 $zip = 'aria-3.1.0.zip'
-$expected = (Get-Content "$zip.sha256" -Raw).Split(' ')[0]
+$expected = (Get-Content "$zip.sha256.txt" -Raw).Split(' ')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 $path = Join-Path $HOME 'Tools/aria-3.1.0'
 if (Test-Path $path) { throw 'Choose a new directory' }

@@ -1,16 +1,17 @@
 {
-  "task": "RELEASE-300",
+  "task": "RELEASE-310",
+  "envKeys": ["ARIA_LIVE_MODEL", "ARIA_OPERATOR_TURN", "ARIA_APPROVAL_ID"],
   "requirements": [
     {
       "id": "PACKAGE",
-      "expected": "Build an installable ARIA 3.0.0 ZIP twice, with 15 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. The independent ZIP command must work without Desktop transcripts. A separate mandatory Desktop command verifies the same distribution in a previously trusted profile. Observe fresh startup and prompt responses and three fresh PreToolUse events with their delivered inputs using the real Codex host and an isolated local recording endpoint. Match these against three new real local chats created by the operator during a measured Desktop challenge for this exact ZIP. For verifier-only edits revalidate the original operator-authorized challenge and its time window without repeatedly creating more chats. Verify original arguments, transformed inputs, delivery and the first replies from the actual Codex App logs. Also validate an ordinary user chat. Comparative field trials remain separate.",
+      "expected": "Build an installable ARIA 3.1.0 ZIP twice, with 15 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. The independent ZIP command must work without Desktop transcripts. A separate mandatory Desktop command verifies the same distribution in a previously trusted profile. Observe fresh startup and prompt responses and three fresh PreToolUse events with their delivered inputs using the real Codex host and an isolated local recording endpoint. Match these against three new real local chats created by the operator during a measured Desktop challenge for this exact ZIP. Use the directly authorized operator session as parent. Bind the user turn, approval for three test chats, fresh challenge, local project and three allowed test roots. Reject reused batches, incorrect targets, forged receipts, premature or incorrect first replies and tools before the first reply. For verifier-only edits revalidate the original operator-authorized challenge and its time window without repeatedly creating more chats. Verify original arguments, transformed inputs, delivery and the first replies from the actual Codex App logs. Also validate an ordinary user chat. Comparative field trials remain separate.",
       "files": [
         ".agents/plugins/marketplace.json",
         ".claude-plugin/marketplace.json",
         ".claude-plugin/plugin.json",
         ".codex-plugin/plugin.json",
         "NOTICE",
-        "README.md",
+        "packaging/plugin-readme.md",
         "assets/mark.svg",
         "package.json",
         "skills/brainstorming/SKILL.md",
@@ -27,6 +28,8 @@
         "skills/using-aria/references/guide.md",
         "skills/using-aria/references/project-memory.md",
         "skills/using-aria/scripts/actor.mjs",
+        "skills/using-aria/scripts/capture.mjs",
+        "skills/using-aria/scripts/context.mjs",
         "skills/using-aria/scripts/codex-hooks.json",
         "skills/using-aria/scripts/codex-memory.mjs",
         "skills/using-aria/scripts/coordination.mjs",
@@ -62,6 +65,7 @@
         "tests/packaging/check.ps1",
         "tests/packaging/verify-install.mjs",
         "tests/release-check.mjs",
+        "tests/acceptance/context.test.mjs",
         "tests/acceptance/integration.test.mjs",
         "tests/acceptance/reviewer.test.mjs",
         "tests/acceptance/snapshot.test.mjs",
@@ -79,7 +83,7 @@
         {
           "id": "installed",
           "requirement": "PACKAGE",
-          "expected": "107",
+          "expected": "127",
           "actions": [
             "rebuild-and-verify",
             "codex-install-and-list",
@@ -91,14 +95,14 @@
     {
       "id": "desktop",
       "argv": ["node","tests/release-desktop.mjs"],
-      "files": ["tests/release-desktop.mjs","tests/packaging/verify-install.mjs","tests/packaging/gui-check.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs","tests/memory/delegation-evidence.mjs","tests/memory/observe-pretool.mjs"],
+      "files": ["tests/release-desktop.mjs","tests/packaging/verify-install.mjs","tests/packaging/gui-check.mjs","tests/memory/codex-mission.mjs","tests/memory/codex.test.mjs","tests/memory/delegation-evidence.mjs","tests/memory/observe-pretool.mjs","tests/memory/direct-delivery.mjs","tests/memory/direct-controls.mjs"],
       "timeoutMs": 900000,
       "cases": [
         {
           "id": "delivery",
           "requirement": "PACKAGE",
           "expected": "pass",
-          "actions": ["live-sessionStart","live-userPromptSubmit","fresh-PreToolUse","codex-desktop-sole-trusted-plugin-replay","ordinary-user-prompt-before-tools"]
+          "actions": ["live-sessionStart","live-userPromptSubmit","fresh-PreToolUse","direct-operator-verified","direct-negative-controls","codex-desktop-sole-trusted-plugin-replay","ordinary-user-prompt-before-tools","rejected-early-hints-gui-and-children"]
         }
       ]
     }

@@ -5,9 +5,37 @@ import {readFileSync,mkdtempSync,writeFileSync,rmSync,readdirSync} from 'node:fs
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import {lstatSync} from 'node:fs';
 const root=process.env.ARIA_TEST_PLUGIN||fileURLToPath(new URL('../',import.meta.url));
 const scripts='skills/using-aria/scripts';
 const legacy=process.env.ARIA_PREVIOUS;
+// SHA256SUMS from the archived 2.4.0 package (try6). Verify before running legacy code.
+function verifyLegacy(dir){
+ const expected=new Map([['SHA256SUMS','ef63aa0ac3f0f964812fd56d783bd989cb44b55ea5689a8966007d833ca6f191']]);
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ assert.equal(lstatSync(dir).isDirectory(),true,'legacy directory');
+ assert.ok(lstatSync(join(dir,'SHA256SUMS')).isFile(),'legacy manifest');
+ const manifest=readFileSync(join(dir,'SHA256SUMS'));
+ assert.equal(sha(manifest),expected.get('SHA256SUMS'),'legacy 2.4.0 manifest digest');
+ for(const line of manifest.toString('utf8').trimEnd().split(/\r?\n/)){
+  const [digest,name]=line.split('  ');
+  assert.ok(name&&!expected.has(name),'legacy entry');
+  expected.set(name,digest);
+ }
+ assert.equal(expected.size,110);
+ function visit(prefix){
+  for(const entry of readdirSync(join(dir,prefix),{withFileTypes:true})){
+   const name=prefix+entry.name;
+   if(entry.isDirectory()){visit(name+'/');continue}
+   assert.ok(entry.isFile()&&expected.has(name),'unexpected legacy path '+name);
+   assert.equal(sha(readFileSync(join(dir,name))),expected.get(name),'legacy content '+name);
+   expected.delete(name);
+  }
+ }
+ visit('');
+ assert.equal(expected.size,0,'incomplete legacy package');
+}
 test('Codex primary prompt hints are read-only, scoped and free of original prompt content',t=>{
  const cwd=mkdtempSync(join(tmpdir(),'aria3-'));
  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
@@ -24,6 +52,7 @@ test('Codex primary prompt hints are read-only, scoped and free of original prom
  assert.deepEqual(readdirSync(cwd),['.git']);
 });
 test('read real 2.4.0 decision and unfinished task without rewriting old history',{skip:!legacy},t=>{
+ verifyLegacy(legacy);
  const cwd=mkdtempSync(join(tmpdir(),'aria compatibility '));
  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
  execFileSync('git',['init','-q'],{cwd});

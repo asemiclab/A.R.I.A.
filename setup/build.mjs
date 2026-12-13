@@ -7,8 +7,8 @@ import {deflateRawSync,crc32} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 export const dir=fileURLToPath(new URL('.',import.meta.url)), root=resolve(dir,'..')
-export const output=join(root,'dist','setup-rc6')
-export const win='ARIA-3.1.0-RC6-Windows-x64.exe',mac='ARIA-3.1.0-RC6-macOS-Universal.zip'
+export const output=join(root,'dist','setup-stable')
+export const win='ARIA-3.1.0-Windows-x64.exe',mac='ARIA-3.1.0-macOS-Universal.zip'
 export const sha=b=>createHash('sha256').update(b).digest('hex')
 const png=n=>readFileSync(join(dir,'icons',n+'.png'))
 const fatInt=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b}
@@ -23,7 +23,7 @@ function icons(work){
   ico.writeUInt32LE(b.length,at+8);ico.writeUInt32LE(offset,at+12);offset+=b.length
  })
  writeFileSync(join(work,'aria.ico'),Buffer.concat([ico,...list]))
- writeFileSync(join(work,'aria.manifest'),'<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><assemblyIdentity version="3.1.0.6" processorArchitecture="amd64" name="AsemicLab.ARIA.Setup" type="win32"/><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>')
+ writeFileSync(join(work,'aria.manifest'),'<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><assemblyIdentity version="3.1.0.7" processorArchitecture="amd64" name="AsemicLab.ARIA.Setup" type="win32"/><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>')
  const rsrc=process.env.RSRC || (process.env.GOPATH?join(process.env.GOPATH,'bin','rsrc.exe'):'rsrc')
  execFileSync(rsrc,['-arch','amd64','-ico','aria.ico','-manifest','aria.manifest','-o','icon_windows_amd64.syso'],{cwd:work})
  const chunks=Buffer.concat(['icp4','icp5','icp6','ic07','ic08','ic09','ic10'].map((s,i)=>{
@@ -61,7 +61,7 @@ function archive(entries){
  return Buffer.concat([...files,central,tail])
 }
 const plist=Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>'+
- Object.entries({CFBundleExecutable:'ARIA-Setup',CFBundleDisplayName:'A.R.I.A. Setup',CFBundleName:'A.R.I.A. Setup',CFBundleIdentifier:'ru.asemic.aria.setup',CFBundlePackageType:'APPL',CFBundleIconFile:'ARIA.icns',CFBundleShortVersionString:'3.1.0',CFBundleVersion:'3106',LSMinimumSystemVersion:'13.0'}).map(([k,v])=>'<key>'+k+'</key><string>'+v+'</string>').join('')+'<key>LSUIElement</key><true/></dict></plist>')
+ Object.entries({CFBundleExecutable:'ARIA-Setup',CFBundleDisplayName:'A.R.I.A. Setup',CFBundleName:'A.R.I.A. Setup',CFBundleIdentifier:'ru.asemic.aria.setup',CFBundlePackageType:'APPL',CFBundleIconFile:'ARIA.icns',CFBundleShortVersionString:'3.1.0',CFBundleVersion:'3107',LSMinimumSystemVersion:'13.0'}).map(([k,v])=>'<key>'+k+'</key><string>'+v+'</string>').join('')+'<key>LSUIElement</key><true/></dict></plist>')
 export function prepare(){
  mkdirSync(output,{recursive:true})
  const work=mkdtempSync(join(root,'dist','setup-work-'))

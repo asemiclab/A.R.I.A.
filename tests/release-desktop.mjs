@@ -7,11 +7,12 @@ import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
 import {relative,join,sep} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {originalCalls,verifyOperator,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge,checkReply,deliveryEvidence,deliveryCutoff} from './memory/delegation-evidence.mjs';
-import {observe} from './memory/observe-pretool.mjs';
+import {originalCalls,issueChallenge,recordedChallenge,originalCheck,sessionPath,sessionRows,withinChallenge,checkReply,deliveryEvidence,deliveryCutoff} from './memory/delegation-evidence.mjs';
+import {boundScope,verifyScope,verifyDirect,captureWindow} from './memory/direct-delivery.mjs';
+import {directControls,liveItem,liveItemControls} from './memory/direct-controls.mjs';
+import {appServerArgs,observe} from './memory/observe-pretool.mjs';
 import {verifyInstallation} from './packaging/verify-install.mjs';
 import {guiSnapshot,verifyGui} from './packaging/gui-check.mjs';
-import {observation,verifiedOpening} from './memory/delegation-evidence.mjs';
 
 // Local maintainer gate, opt-in. The profile must already trust these commands.
 // Keep session text and local paths out of the acceptance review packet.
@@ -19,7 +20,7 @@ async function desktop(binary,payload,env,tmp){
  const opt=JSON.parse(env.ARIA_CODEX_LIVE);
  const home=realpathSync(env.CODEX_HOME);
  assert.equal(realpathSync(opt.home),home);
- const plugin=join(home,'plugins','cache','aria-dev','aria','3.0.0');
+ const plugin=join(home,'plugins','cache','aria-dev','aria','3.1.0');
  assert.equal(realpathSync(opt.plugin),realpathSync(plugin));
  const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
  verifyInstallation(payload,plugin,tmp);
@@ -46,7 +47,7 @@ async function desktop(binary,payload,env,tmp){
  // this invocation. Only the challenge and record hashes leave the verifier.
  const receipt=join(realpathSync(env.ARIA_LIVE_EXCHANGE),'receipt.json');
  const challengeFile=join(env.ARIA_LIVE_EXCHANGE,'challenge.txt');
- const zip=sha(readFileSync(join(payload,'..','aria-3.0.0.zip')));
+ const zip=sha(readFileSync(join(payload,'..','aria-3.1.0.zip')));
  const proof=readFileSync(env.ARIA_GUI_PROOF);
  const snapshot=guiSnapshot(payload,plugin,zip,hooks);
  const gui=verifyGui(proof,env.ARIA_GUI_HASH,snapshot,home);
@@ -54,25 +55,40 @@ async function desktop(binary,payload,env,tmp){
   assert.throws(()=>verifyGui(proof,env.ARIA_GUI_HASH,{...snapshot,[field]:'other'},home));
  }
  assert.throws(()=>verifyGui(proof,'0'.repeat(64),snapshot,home));
+ directControls(verifyDirect);
+ liveItemControls(liveItem);
+ const operator=sessionPath(home,env.ARIA_OPERATOR_LOG);
+ const scope=boundScope(home,base,env);
+ assert.equal(realpathSync(join(base,scope.roots[0])),target);
+ const capture=Boolean(env.ARIA_CAPTURE_HASH);
+ if(capture)assert.ok(env.ARIA_DELIVERY_RUN,'Missing pinned original run');
+ if(!env.ARIA_DELIVERY_RUN)verifyScope(sessionRows(home,operator),scope);
  let nonce=randomUUID(),started=Date.now(),finished,originalActions,original;
  // A verifier-only revision need not consume a new set of user-approved chats.
  // Require the original measured challenge, exact ZIP and delivery time interval.
  // Even here the native app-server test below must observe all 3 live hooks anew.
  if(env.ARIA_DELIVERY_RUN){
-  const ledger=originalCheck(join('.aria','acceptance','RELEASE-300'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH);
+  const ledger=originalCheck(join('.aria','acceptance','RELEASE-310'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH);
   const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
   assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
   const measured=ledger.measurements.find(m=>m.id==='desktop');
   original=measured;
-  originalActions=deliveryEvidence(measured);
-  assert.throws(()=>deliveryEvidence({...measured,cases:[]}),/Incomplete Desktop run/);
-  const incomplete={...measured.cases[0],actions:originalActions.filter(a=>!a.startsWith('codex-app-delivery-'))};
-  assert.throws(()=>deliveryEvidence({...measured,cases:[incomplete]}),/Missing original child hashes/);
+  if(capture){
+   assert.throws(()=>deliveryEvidence(measured),/Incomplete Desktop run/);
+  }else{
+   originalActions=deliveryEvidence(measured);
+   assert.throws(()=>deliveryEvidence({...measured,cases:[]}),/Incomplete Desktop run/);
+   const incomplete={...measured.cases[0],actions:originalActions.filter(a=>!a.startsWith('codex-app-delivery-'))};
+   assert.throws(()=>deliveryEvidence({...measured,cases:[incomplete]}),/Missing original child hashes/);
+  }
   // Neither a previous verdict nor an exception identifies a challenge.
   // Read its immutable binding first, then verify the local copy and logs.
   assert.equal(measured.digest,find('zip').digest);
-  nonce=recordedChallenge(measured,zip).nonce;
-  assert.ok(originalActions.includes('challenge-'+nonce));
+  const issued=recordedChallenge(measured,zip);
+  nonce=issued.nonce;
+  started=issued.opened;
+  assert.ok(Number.isSafeInteger(started));
+  if(!capture)assert.ok(originalActions.includes('direct-operator-verified')&&originalActions.includes('challenge-'+nonce));
   assert.throws(()=>recordedChallenge({...measured,output:''},zip));
   assert.throws(()=>recordedChallenge({...measured,output:measured.output+'\n'+measured.output},zip));
   assert.throws(()=>recordedChallenge({...measured,verification:randomUUID()},zip));
@@ -98,7 +114,7 @@ async function desktop(binary,payload,env,tmp){
   ['userPromptSubmit',base,'В проекте '+String.fromCharCode(96)+sub+String.fromCharCode(96)+' '+question]
  ]){
   assert.ok(!prompt.includes(task.id));
-  const child=spawn(binary,['app-server'],{cwd,env,windowsHide:true,timeout:90000,stdio:['pipe','pipe','ignore']});
+  const child=spawn(binary,appServerArgs(env),{cwd,env,windowsHide:true,timeout:90000,stdio:['pipe','pipe','ignore']});
   const done=once(child,'close');
   const send=(method,id,params)=>child.stdin.write(JSON.stringify({method,id,params})+'\n');
   let seen=false,reply=false,ok=false;
@@ -119,10 +135,10 @@ async function desktop(binary,payload,env,tmp){
      assert.ok(JSON.stringify(p.run.entries).includes('task '+key+' '+task.status));
      seen=true;
     }
-    if(r.method==='item/started')assert.doesNotMatch(p.item.type,/commandExecution|ToolCall|fileChange|webSearch/i);
-    if(r.method==='item/completed'&&p.item.type==='agentMessage'){
+    const answer=liveItem(r);
+    if(answer!==undefined){
      assert.ok(seen&&!reply);
-     checkReply(p.item.text,key,task.status);
+     checkReply(answer,key,task.status);
      reply=true;
     }
     if(r.method==='turn/completed'){ok=p.turn.status==='completed';break}
@@ -132,19 +148,27 @@ async function desktop(binary,payload,env,tmp){
   assert.ok(ok&&reply&&seen,'Missing Codex event or answer: '+event);
   actions.push('live-'+event);
  }
- actions.push('live-exact-replies-rejected-contradictions');
+ actions.push('live-exact-replies-rejected-contradictions','rejected-live-tools-start-completion-and-turn');
  for(let i=0;i<360&&!existsSync(receipt);i++)await delay(1000);
+ assert.ok(existsSync(receipt),'No child receipt before the deadline. No delivery has been verified.');
  const bytes=readFileSync(receipt);
  const readAt=Date.now();
  const fresh=JSON.parse(bytes);
  assert.equal(fresh.nonce,nonce);
  assert.equal(new Set(fresh.children).size,3);
  assert.equal(fresh.children.length,3);
- const operator=sessionPath(home,env.ARIA_OPERATOR_LOG);
- if(original){
-  const witness=observation(home,operator,env.ARIA_DELIVERY_HASH,original,zip,bytes,opt.gui);
-  started=verifiedOpening(witness,env.ARIA_OPERATOR_EVIDENCE_HASH);
-  assert.throws(()=>verifiedOpening(witness,'0'.repeat(64)),/Different operator evidence/);
+ if(capture){
+  const rows=sessionRows(home,operator),calls=originalCalls(rows,nonce);
+  const children=fresh.children.map(p=>sessionRows(home,p));
+  const evidence={rows,calls,scope:{...scope,nonce,start:started},children,original,bytes,zip,env};
+  finished=captureWindow(evidence);
+  assert.throws(()=>captureWindow({...evidence,bytes:Buffer.from('other')}),/Changed delivery witness/);
+  assert.throws(()=>captureWindow({...evidence,children:[children[0],children[0],children[2]]}));
+  assert.throws(()=>captureWindow({...evidence,original:{...original,output:'timeout'}}),/Not a recorder-format/);
+  assert.throws(()=>captureWindow({...evidence,env:{...env,ARIA_CAPTURE_HASH:'wrong'}}),/Changed delivery witness/);
+  actions.push('verified-operator-evidence-pin','rejected-changed-capture','recovered-window-'+finished,
+    'receipt-cutoff-'+finished,'receipt-sha256-'+sha(bytes));
+ }else if(original){
   finished=deliveryCutoff(original,home,fresh.children,sha(bytes));
   assert.ok(started> Date.parse(original.started)&&started<finished);
   assert.throws(()=>withinChallenge(started,finished,{timestamp:new Date(started-1).toISOString()}),/out of challenge/);
@@ -153,13 +177,13 @@ async function desktop(binary,payload,env,tmp){
   const gap=Math.floor((finished+exit)/2);
   assert.ok(gap>finished&&gap<exit);
   assert.throws(()=>withinChallenge(started,finished,{timestamp:new Date(gap).toISOString()}),/out of challenge/);
-  // Exercise explicit cutoff validation as well when the actual evidence
-  // predates the new fields. This copy is never used for the real verdict.
+  assert.throws(()=>deliveryCutoff(original,home,fresh.children,sha(Buffer.from('wrong-receipt'))),/Receipt hash mismatch/);
   const sample=structuredClone(original);
-  sample.cases[0].actions=originalActions.filter(a=>!a.startsWith('receipt-'));
-  sample.cases[0].actions.push('receipt-cutoff-'+finished,'receipt-sha256-'+sha(bytes));
-  assert.equal(deliveryCutoff(sample,home,fresh.children,sha(bytes)),finished);
-  assert.throws(()=>deliveryCutoff(sample,home,fresh.children,'wrong-receipt'));
+  for(const prefix of ['receipt-','receipt-sha256-','receipt-cutoff-']){
+   sample.cases[0].actions=originalActions.filter(a=>!a.startsWith(prefix));
+   assert.throws(()=>deliveryCutoff(sample,home,fresh.children,sha(bytes)),/Missing or duplicate receipt/);
+  }
+  sample.cases[0].actions=[...originalActions];
   sample.cases[0].actions.push('receipt-cutoff-'+gap);
   assert.throws(()=>deliveryCutoff(sample,home,fresh.children,sha(bytes)));
   actions.push('pinned-complete-original-delivery','rejected-reply-before-process-exit-after-cutoff','replayed-until-'+finished);
@@ -168,18 +192,19 @@ async function desktop(binary,payload,env,tmp){
   actions.push('receipt-cutoff-'+finished,'receipt-sha256-'+sha(bytes));
  }
  const load=file=>sessionRows(home,file);
- const parent=load(fresh.parent);
- withinChallenge(started,finished,parent[0],...parent.filter(r=>r.type==='response_item'&&
-  ['custom_tool_call','custom_tool_call_output'].includes(r.payload.type)));
+ assert.equal(sessionPath(home,fresh.parent),operator);
+ const parent=load(operator);
  const calls=originalCalls(parent,nonce);
- assert.equal(new Set([operator,gui.path,fresh.parent,...fresh.children].map(path=>sessionPath(home,path))).size,6);
- verifyOperator(parent,nonce,calls,operator,started,finished);
- actions.push('operator-confirmed');
+ assert.equal(new Set([operator,gui.path,...fresh.children].map(path=>sessionPath(home,path))).size,5);
+ const window={...scope,nonce,start:started,end:finished};
+ const pin='operator-span-'+verifyDirect(parent,calls,window);
+ if(originalActions)assert.ok(originalActions.includes(pin),'Changed operator evidence');
+ actions.push('direct-operator-verified','direct-negative-controls',pin);
  // Exercise a log with no row counters, and a physically reversed batch
  // with the original counters left intact. Only the former is valid.
  const bare=parent.map(({ordinal,...row})=>row);
  assert.deepEqual(originalCalls(bare,nonce),calls);
- verifyOperator(bare,nonce,calls,operator,started,finished);
+ verifyDirect(bare,calls,window);
  assert.throws(()=>originalCalls([...parent].reverse(),nonce),/Unexpected transcript order/);
  actions.push('checked-physical-order-without-ordinals','rejected-reversed-call-sequence');
  for(const path of fresh.children){
@@ -197,7 +222,7 @@ async function desktop(binary,payload,env,tmp){
  }
  actions.push(...await observe(binary,base,source,calls,tmp,env));
  actions.push(env.ARIA_DELIVERY_RUN?'revalidated-chat-delivery':'new-chat-delivery');
- env.ARIA_CODEX_LIVE=JSON.stringify({...opt,home,gui:gui.path,guiProof:gui,parent:fresh.parent,children:fresh.children,nonce,started,finished});
+ env.ARIA_CODEX_LIVE=JSON.stringify({...opt,home,gui:gui.path,guiSnapshot:snapshot,parent:fresh.parent,children:fresh.children,nonce,started,finished});
  const report=join(tmp,'delivery.json');
  execFileSync(process.execPath,['tests/memory/codex-mission.mjs'],{env:{...env,ARIA_PROJECT_REPORT_PATH:report},timeout:200000});
  const [entry]=JSON.parse(readFileSync(report)).cases;

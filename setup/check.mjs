@@ -6,7 +6,7 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {inflateRawSync,crc32} from 'node:zlib'
 const work=prepare()
-const env={...process.env,ARIA_SETUP_LEGACY:process.env.ARIA_SETUP_LEGACY||resolve(root,'../../releases/3.0.0/aria-3.0.0.zip'),ARIA_SETUP_ORIGINAL:process.env.ARIA_SETUP_ORIGINAL||join(root,'dist/rc6/aria-3.1.0.zip')}
+const env={...process.env,ARIA_SETUP_LEGACY:process.env.ARIA_SETUP_LEGACY||resolve(root,'../../releases/3.0.0/aria-3.0.0.zip'),ARIA_SETUP_ORIGINAL:process.env.ARIA_SETUP_ORIGINAL||resolve(root,'../../releases/3.1.0-rc.6/aria-3.1.0.zip')}
 assert.equal(sha(readFileSync(env.ARIA_SETUP_LEGACY)),'085fcb9d3a4d6f88e2e81659e66fdfec80908afc9574bc2373f4a63fa978bf6d')
 const payload=readFileSync(join(work,'payload.zip'))
 function verifyMac(z){

@@ -24,7 +24,12 @@ var page []byte
 //go:embed mark.svg
 var logo []byte
 
-const digest = "ca638d084db3219694fda725ad4f81c9abdc34aeac9ee3de84e498af7626e9ce"
+const digest = "ac1c1323e1bd0548d0d8261e514fae9c6e1578ca9b747222bfbdd1cf08929278"
+
+// RC6 and Stable share a plugin version. Only a different build needs promotion.
+func needsStable(home, current string, stable bundle) bool {
+	return current == stable.Version && compareDir(cache(home, current), stable.Files) != nil
+}
 
 func homeDir() string {
 	if dir := os.Getenv("CODEX_HOME"); dir != "" {
@@ -136,7 +141,7 @@ func newWizard(host, token string) http.Handler {
 				v = p.Version
 			}
 			var err error
-			offer, err = latest(v, v == p.Version && compareDir(cache(home, v), p.Files) == nil)
+			offer, err = latest(v, needsStable(home, before.Version, p))
 			if err != nil {
 				fail(err)
 				return

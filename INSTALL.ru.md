@@ -1,6 +1,6 @@
-# A.R.I.A. 3.1.0 RC6 · Установка
+# A.R.I.A. 3.1.0 Stable · Установка
 
-[Скачать сборку](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0-rc.6) · [SHA-256](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/SHA256SUMS.txt)
+[Скачать сборку](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0) · [SHA-256](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/SHA256SUMS.txt)
 
 Скачайте установщик для своей ОС. Распакуйте ZIP, если выбран архив. Мастер откроется в локальном браузере, проверит Codex CLI, Git и Node.js 20.12+ и предложит подключить плагин. Перезапустите Codex, проверьте три обработчика в Hooks и подтвердите доверие. Начните новый чат. Для проверки обновлений и отката снова откройте мастер.
 

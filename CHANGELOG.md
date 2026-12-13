@@ -1,5 +1,11 @@
 # ARIA changes
 
+## 3.1.0 Stable
+
+- Promoted the RC6 plugin code with updated installation instructions. Added a verified upgrade path from the previous 3.1.0 build. The Windows wizard recognizes the original RC6 setup executable.
+- Pinned the 110-file legacy compatibility fixture before executing it. Passed 127 tests in the unpacked ZIP and 3 measurement controls.
+- [Stable token measurements](benchmarks/rc6/tokens-stable.json) · [English](TOKENS.md) · [Русский](TOKENS.ru.md). The unsigned macOS archive has structural verification only.
+
 ## 3.1.0 RC6
 
 - Windows x64 and macOS Universal installers with a local setup wizard, dependency checks and rollback. Windows installation tested. Native Mac verification pending.
