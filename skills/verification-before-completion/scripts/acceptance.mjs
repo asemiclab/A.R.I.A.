@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execute } from './workflow.mjs';
 
-const help=`A.R.I.A. 3.0.0 • Проверяемая приёмка
+const help=`A.R.I.A. 3.1.0 • Проверяемая приёмка
 Из корня Git-проекта выполните node <путь>/acceptance.mjs <команда> [--json]
   plan <путь-к-договорённостям.json>
   check <задача>
@@ -39,6 +39,7 @@ function print(result) {
     if (row.assessment) console.log('  Ревью:',row.assessment.reason);
   }
   for (const f of result.findings) console.log(`${f.id} [${f.requirement}] ${f.path}:${f.line} — ${f.problem}`);
+  for(const log of result.logs??[]) console.log('Лог:',log.check,log.id,log.bytes,'байт, SHA-256',log.sha256);
   if (result.evidence) console.log(`\nМатериалы: .aria/acceptance/${result.task}/${result.evidence}`);
 }
 

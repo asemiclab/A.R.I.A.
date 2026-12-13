@@ -20,3 +20,5 @@ Four test launches surround two edits. Group by revision. Only the repeated chec
 Return observations, uncertainties, one proposed adjustment and a way to test it. Aggregate counts cannot establish causation.
 
 [Local command formats](../using-aria/references/guide.md)
+
+For matched Codex exec runs pass the two redacted event arrays as baseline and candidate to guide.mjs compare. Keep cached input separate and report quality alongside measured savings.

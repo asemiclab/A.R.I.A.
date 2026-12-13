@@ -1,95 +1,74 @@
-[Русский](README.ru.md) · [Install](#install-aria) · [Try the demos](#try-it-without-codex) · [Benchmark](BENCHMARK.md) · [Download v3.0.0](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.0.0)
+[Русский](README.ru.md) · [Install](INSTALL.md) · [Token savings](TOKENS.md) · [250 Codex runs](BENCHMARK.md) · [Contribute](CONTRIBUTING.md)
 
-![Asemic Lab — A.R.I.A. 3.0.0 for Codex. Project memory and code review.](examples/aria.png)
+<img src="assets/mark.svg" alt="A.R.I.A." width="76" height="76">
 
 # A.R.I.A. for Codex
 
-**Can you still trust yesterday’s passing test?** A teammate changed `sum.cjs` overnight. You open a fresh Codex chat and ask whether you can ship. A.R.I.A. checks the current files against the last verified snapshot and tells you which checks to rerun.
+**Find the failure in a long build log. Pick up where you left off in a fresh chat.** A.R.I.A. keeps decisions, checks and logs in your Git project. Codex gets a summary and can retrieve the exact lines it needs. When a file changes, the plugin flags stale evidence.
 
-A.R.I.A. is an open-source plugin for OpenAI Codex. It keeps decisions and checkpoints in your Git project, so you can resume work across chats, hand off a task and review the evidence behind “done.” No separate server or database is required.
+**[3.1.0 RC6](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0-rc.6)** · [Windows x64](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/ARIA-3.1.0-RC6-Windows-x64.exe) · [macOS 13+ Intel and Apple Silicon](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/ARIA-3.1.0-RC6-macOS-Universal.zip) · [Plugin ZIP](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/aria-3.1.0.zip) · [Stable 3.0.0](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.0.0)
 
-## Try it without Codex
+Pre-release. Tested on Windows. The Mac app passed structural checks and still needs a native run. Installers have no publisher signature. [Checksums](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0-rc.6/SHA256SUMS.txt).
 
-You need Git and Node.js 20.12+. Both demos run offline after cloning. They create temporary Git projects, run the plugin’s own commands, assert the results and clean up. No npm install or API key is needed.
+## Where A.R.I.A. saves tokens
 
-```sh
-git clone https://github.com/asemiclab/A.R.I.A..git A.R.I.A
-cd A.R.I.A
-node examples/acceptance.mjs
-```
+| Workload | Before → after | Saved |
+|---|---:|---:|
+| Text of 40 synthetic command outputs → RC6 summaries, o200k_base | 2,189,295 → 10,997 | **99.50%** |
+| Total Codex input on five log tasks, 3.0.0 full log → 3.1.0 search | 200,455 → 144,044 | **28.14%** |
+| Total Codex input across 50 mixed tasks per version, 3.0.0 → 3.1.0 | 2,022,494 → 2,011,893 | **0.52%** |
 
-The demo tests `sum([])`, then removes the initial value from `reduce`. Watch what happens to the passing result.
+All 120 explicitly marked error lines survived. One short log grew in the summary. Uncached input rose 5.18% in the mixed study. Cost depends on caching and pricing. [See the calculations, trade-offs and reproduction steps](TOKENS.md).
 
-```text
-sum([]) returned 0  → needs_review
-Changed sum.cjs     → stale
-Re-ran the test     → blocked
-```
+## Find one failure in 1.5 MB
 
-The first test passed. Independent review is still pending. Changing the code invalidates that run. Repeating the test exposes the bug.
-
-Run `node examples/memory.mjs` to see what carries over between sessions.
-
-```text
-77  → ready  •  Checkpoint still matches
-79  → stale  •  Changed file stock.txt
-CSV → JSON  → conflict  •  Format change needs approval
-```
-
-Here `ready` means the saved checkpoint still matches. Technical acceptance has its own status. You decide whether to release.
-
-## Install A.R.I.A.
-
-For a first install, use a Codex CLI with plugin support and the same profile as Codex App.
+From a source checkout, run this offline example with Node.js 20.12+ and Git. No API key, npm install or Codex account is needed.
 
 ```sh
-codex plugin marketplace add https://github.com/asemiclab/A.R.I.A..git --ref v3.0.0
+node examples/context.mjs
+```
+
+![Example output. A lookup finds the order-42 failure. The saved log is marked stale when its source changes, then removed.](media/log-demo.gif)
+
+The demo creates a temporary repository. It finds a single error among 500,000 successful lines and confirms that the saved copy has the expected hash. It then changes the original file and verifies that the old result becomes stale. [Read the example](examples/context.mjs)
+
+## Try the plugin
+
+Open the installer for your platform. Extract the archive first if needed. The local browser wizard checks Codex CLI, Git and Node.js 20.12+, then offers to enable the plugin. Restart Codex, review the three commands in Hooks and approve them if trusted. Start a fresh chat. Reopen setup to check for updates or roll back.
+
+### Manual setup
+
+Install from a local checkout or the unpacked candidate ZIP. Use a fresh profile for a trial. Keep the installation directory.
+
+```powershell
+$env:CODEX_HOME = Join-Path $HOME '.codex-aria-trial'
+codex plugin marketplace add (Get-Location).Path
 codex plugin add aria@aria-dev
 codex plugin list
 ```
 
-Confirm `aria@aria-dev` is enabled at `3.0.0`. Review the [three hook commands](skills/using-aria/scripts/codex-hooks.json) before trusting them. [ZIP install, upgrades and rollback](INSTALL.md)
+Inspect the [three hook commands](skills/using-aria/scripts/codex-hooks.json) before trusting them. Start a new chat. [Upgrade and rollback](INSTALL.md) · [Privacy and retention](SECURITY.md)
 
-### Try a handoff
+| Ask Codex | What to check |
+| --- | --- |
+| “Save the verified inventory checkpoint. Next, check the export.” | The checkpoint names the files and confirmation. A new chat can recheck them. |
+| “Find order-42 in build.txt without saving a copy.” | A literal lookup returns the matching line. Use the retained log for follow-up queries only when appropriate. |
+| “Check whether the current changes are ready for review.” | A failed, missing or stale check blocks acceptance. Independent review can identify missing coverage. |
 
-1. Pick a file you have actually checked. For example, after checking your README, ask Codex to “Save checkpoint T1 for README.md. I verified the installation steps. Next, check the upgrade instructions.”
-2. Edit the file. Open a new chat at the same Git root and ask “Where did we leave off? Check which inputs changed before continuing.”
-3. Look for `stale` and the changed file. For a delegated chat, [bind the project first](INSTALL.md#delegate-to-a-local-chat).
+## What the tests show
 
-## When is A.R.I.A. useful?
+[Across 250 runs](BENCHMARK.md), all five configurations solved 50/50 tasks. Compared with 3.0.0, ARIA 3.1.0 used 0.52% fewer input tokens and 5.18% more uncached input tokens. Median time fell from 11.58 to 10.47 seconds. The new version finished faster in 24 of 50 matched pairs. The data establish no consistent speed or accuracy gain.
 
-| You need to… | What A.R.I.A. checks |
-|---|---|
-| Resume a task after a break | File hashes and active decisions for the saved checkpoint. |
-| Switch an agreed export from CSV to JSON | The proposed value against the approved decision for that topic and key. |
-| Delegate to a local Codex chat | The destination binding and project scope before adding IDs, revisions and statuses. |
-| Accept a change | Which requirements have test evidence, open review findings or outstanding manual observations for this snapshot. |
+![Comparison of input tokens and median elapsed time. Exact numbers in the benchmark report.](media/benchmark-en.png)
 
-[Explore the 15 skills](INSTALL.md#the-15-skills) · [Read the demo code](examples/) · [Inspect a real acceptance contract](examples/acceptance.mjs)
+## What happens after a change
 
-## How does it compare?
+![Files are captured in a snapshot, checks produce reports, and review examines the evidence. Changed inputs require fresh checks.](media/flow-en.png)
 
-We ran **225 sessions** across three rounds of development scenarios. The final round used 15 tasks twice per setup. It isolated skill instructions, with tools, hooks and shared memory disabled.
+Try `node examples/acceptance.mjs` to take a check from **needs_review** to **stale** and then **blocked**. Run `node examples/memory.mjs` to see how a changed file invalidates a checkpoint. Reviews through an external CLI require permission to share the selected sources. The owner decides whether to release.
 
-| Final round | Correct answers | Total tokens | Mean time |
-|---|---:|---:|---:|
-| Codex alone | 30/30 | 340,505 | 5.59 s |
-| Codex + Superpowers 7.0.2 | 28/30 | 408,612 | 5.49 s |
-| **Codex + A.R.I.A.** | **28/30** | **351,501** | **5.73 s** |
+## Join the project
 
-A.R.I.A. used **14.0% fewer tokens than Superpowers** at the same score. Codex alone scored highest and used the fewest tokens. These results cover short decisions with the relevant evidence already in the prompt. The two demos above exercise what changes **between** sessions.
+[Contributing](CONTRIBUTING.md) · [Community conduct](CODE_OF_CONDUCT.md) · [Report a security issue](SECURITY.md) · [Changes](CHANGELOG.md)
 
-[All 15 scenarios and misses](BENCHMARK.md) · [225 rows of data](examples/runs.csv) · Recalculate with `node examples/compare.mjs`.
-
-### Release checks
-
-- **107/107 tests** passed on the extracted v3.0.0 package, including compatibility with v2.4.0 records. [Linux build and tests](https://github.com/asemiclab/A.R.I.A./actions/runs/49028774341)
-- **One ordinary chat and three delegated chats** in Codex App received the expected project status before the first tool call. [Test conditions](BENCHMARK.md#plugin-checks)
-
-## Data and review
-
-Project records live in `docs/aria/memory` and acceptance history in `.aria/acceptance`. Inspect them before sharing. Codex may send context to its model. Independent review sends selected source files and evidence to the chosen CLI. Obtain permission and check the file list first.
-
-**Did A.R.I.A. catch a stale result for you?** Star the repository to help other Codex users find it. If you found a case it missed, [open an issue](https://github.com/asemiclab/A.R.I.A./issues/new) with a small, sanitized reproduction and the expected and actual statuses.
-
-© 2026 Asemic Lab · [Apache 2.0](LICENSE) · [NOTICE](NOTICE) · [GitVerse](https://gitverse.ru/asemiclab/A.R.I.A.)
+[Apache License 2.0](LICENSE) · [Asemic Lab and trademark notice](NOTICE)

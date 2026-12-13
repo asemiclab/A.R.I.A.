@@ -7,7 +7,7 @@
     {
       "name": "aria",
       "source": "./",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "description": "Plan changes, detect conflicts and verify evidence before accepting work in a Git project."
     }
   ]

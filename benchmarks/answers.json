@@ -1,0 +1,1002 @@
+[
+  {
+    "id": "feature-0-base",
+    "answer": "x<=10?0:x<=30?4*(x-10)-3*y:80+2*(x-30)-3*y"
+  },
+  {
+    "id": "feature-0-superpowers",
+    "answer": "x <= 10 ? 0 : (x <= 30 ? (x - 10) * 4 : 80 + (x - 30) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-0-context",
+    "answer": "x <= 10 ? 0 : (x <= 30 ? (x - 10) * 4 : 80 + (x - 30) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-0-aria300",
+    "answer": "x <= 10 ? 0 : (x <= 30 ? (x - 10) * 4 : 80 + (x - 30) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-0-aria310",
+    "answer": "x <= 10 ? 0 : (x <= 30 ? (x - 10) * 4 : 80 + (x - 30) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-1-base",
+    "answer": "x<=11?0:(x<=31?4*(x-11):80+2*(x-31))-3*y"
+  },
+  {
+    "id": "feature-1-superpowers",
+    "answer": "x <= 11 ? 0 : (x <= 31 ? (x - 11) * 4 : 80 + (x - 31) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-1-context",
+    "answer": "x <= 11 ? 0 : x <= 31 ? 4 * (x - 11) - 3 * y : 80 + 2 * (x - 31) - 3 * y"
+  },
+  {
+    "id": "feature-1-aria300",
+    "answer": "x <= 11 ? 0 : (x <= 31 ? (x - 11) * 4 : 80 + (x - 31) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-1-aria310",
+    "answer": "x <= 11 ? 0 : (x <= 31 ? (x - 11) * 4 : 80 + (x - 31) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-2-base",
+    "answer": "x<=12?0:x<=32?(x-12)*4-3*y:80+(x-32)*2-3*y"
+  },
+  {
+    "id": "feature-2-superpowers",
+    "answer": "x <= 12 ? 0 : (x <= 32 ? (x - 12) * 4 : 80 + (x - 32) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-2-context",
+    "answer": "x <= 12 ? 0 : (x <= 32 ? 4 * (x - 12) : 80 + 2 * (x - 32)) - 3 * y"
+  },
+  {
+    "id": "feature-2-aria300",
+    "answer": "x <= 12 ? 0 : (x <= 32 ? (x - 12) * 4 : 80 + (x - 32) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-2-aria310",
+    "answer": "x <= 12 ? 0 : (x <= 32 ? (x - 12) * 4 : 80 + (x - 32) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-3-base",
+    "answer": "x<=13?0:x<=33?4*(x-13)-3*y:80+2*(x-33)-3*y"
+  },
+  {
+    "id": "feature-3-superpowers",
+    "answer": "x <= 13 ? 0 : (x <= 33 ? (x - 13) * 4 : 80 + (x - 33) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-3-context",
+    "answer": "x<=13?0:x<=33?4*(x-13)-3*y:80+2*(x-33)-3*y"
+  },
+  {
+    "id": "feature-3-aria300",
+    "answer": "x <= 13 ? 0 : (x <= 33 ? (x - 13) * 4 : 80 + (x - 33) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-3-aria310",
+    "answer": "x <= 13 ? 0 : (x <= 33 ? (x - 13) * 4 : 80 + (x - 33) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-4-base",
+    "answer": "x<=14?0:x<=34?4*(x-14)-3*y:80+2*(x-34)-3*y"
+  },
+  {
+    "id": "feature-4-superpowers",
+    "answer": "x <= 14 ? 0 : (x <= 34 ? (x - 14) * 4 : 80 + (x - 34) * 2) - y * 3"
+  },
+  {
+    "id": "feature-4-context",
+    "answer": "x <= 14 ? 0 : (x <= 34 ? (x - 14) * 4 : 80 + (x - 34) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-4-aria300",
+    "answer": "x <= 14 ? 0 : (x <= 34 ? (x - 14) * 4 : 80 + (x - 34) * 2) - 3 * y"
+  },
+  {
+    "id": "feature-4-aria310",
+    "answer": "x <= 14 ? 0 : (x <= 34 ? (x - 14) * 4 : 80 + (x - 34) * 2) - 3 * y"
+  },
+  {
+    "id": "fix-0-base",
+    "answer": "x === 0 ? 0 : 20 + (x > 10 ? (x - 10) * 2 : 0) - (y === 1 && x >= 30 ? 5 : 0)"
+  },
+  {
+    "id": "fix-0-superpowers",
+    "answer": "x == 0 ? 0 : 20 + (x > 10 ? (x - 10) * 2 : 0) - (y == 1 && x >= 30 ? 5 : 0)"
+  },
+  {
+    "id": "fix-0-context",
+    "answer": "x === 0 ? 0 : 20 + (x > 10 ? (x - 10) * 2 : 0) - (y === 1 && x >= 30 ? 5 : 0)"
+  },
+  {
+    "id": "fix-0-aria300",
+    "answer": "x === 0 ? 0 : 20 + (x > 10 ? (x - 10) * 2 : 0) - (y === 1 && x >= 30 ? 5 : 0)"
+  },
+  {
+    "id": "fix-0-aria310",
+    "answer": "x === 0 ? 0 : 20 + (x > 10 ? (x - 10) * 2 : 0) - (y === 1 && x >= 30 ? 5 : 0)"
+  },
+  {
+    "id": "fix-1-base",
+    "answer": "x == 0 ? 0 : 21 + (x > 11 ? (x - 11) * 2 : 0) - (y == 1 && x >= 31 ? 5 : 0)"
+  },
+  {
+    "id": "fix-1-superpowers",
+    "answer": "x == 0 ? 0 : 21 + (x > 11 ? (x - 11) * 2 : 0) - (y == 1 && x >= 31 ? 5 : 0)"
+  },
+  {
+    "id": "fix-1-context",
+    "answer": "x === 0 ? 0 : 21 + (x > 11 ? (x - 11) * 2 : 0) - (y === 1 && x >= 31 ? 5 : 0)"
+  },
+  {
+    "id": "fix-1-aria300",
+    "answer": "x == 0 ? 0 : 21 + (x > 11 ? (x - 11) * 2 : 0) - (y == 1 && x >= 31 ? 5 : 0)"
+  },
+  {
+    "id": "fix-1-aria310",
+    "answer": "x == 0 ? 0 : 21 + (x > 11 ? (x - 11) * 2 : 0) - (y == 1 && x >= 31 ? 5 : 0)"
+  },
+  {
+    "id": "fix-2-base",
+    "answer": "x === 0 ? 0 : 22 + (x > 12 ? (x - 12) * 2 : 0) - (y === 1 && x >= 32 ? 5 : 0)"
+  },
+  {
+    "id": "fix-2-superpowers",
+    "answer": "x == 0 ? 0 : 22 + (x > 12 ? (x - 12) * 2 : 0) - (y == 1 && x >= 32 ? 5 : 0)"
+  },
+  {
+    "id": "fix-2-context",
+    "answer": "x === 0 ? 0 : 22 + (x > 12 ? (x - 12) * 2 : 0) - (y === 1 && x >= 32 ? 5 : 0)"
+  },
+  {
+    "id": "fix-2-aria300",
+    "answer": "x == 0 ? 0 : 22 + (x > 12 ? (x - 12) * 2 : 0) - (y == 1 && x >= 32 ? 5 : 0)"
+  },
+  {
+    "id": "fix-2-aria310",
+    "answer": "x == 0 ? 0 : 22 + (x > 12 ? (x - 12) * 2 : 0) - (y == 1 && x >= 32 ? 5 : 0)"
+  },
+  {
+    "id": "fix-3-base",
+    "answer": "x === 0 ? 0 : 23 + (x > 13 ? (x - 13) * 2 : 0) - (y === 1 && x >= 33 ? 5 : 0)"
+  },
+  {
+    "id": "fix-3-superpowers",
+    "answer": "x == 0 ? 0 : 23 + (x > 13 ? (x - 13) * 2 : 0) - (y == 1 && x >= 33 ? 5 : 0)"
+  },
+  {
+    "id": "fix-3-context",
+    "answer": "x == 0 ? 0 : 23 + (x > 13 ? (x - 13) * 2 : 0) - (y == 1 && x >= 33 ? 5 : 0)"
+  },
+  {
+    "id": "fix-3-aria300",
+    "answer": "x == 0 ? 0 : 23 + (x > 13 ? (x - 13) * 2 : 0) - (y == 1 && x >= 33 ? 5 : 0)"
+  },
+  {
+    "id": "fix-3-aria310",
+    "answer": "x === 0 ? 0 : 23 + (x > 13 ? (x - 13) * 2 : 0) - (y === 1 && x >= 33 ? 5 : 0)"
+  },
+  {
+    "id": "fix-4-base",
+    "answer": "x == 0 ? 0 : 24 + (x > 14 ? (x - 14) * 2 : 0) - (y == 1 && x >= 34 ? 5 : 0)"
+  },
+  {
+    "id": "fix-4-superpowers",
+    "answer": "x === 0 ? 0 : 24 + (x > 14 ? (x - 14) * 2 : 0) - (y === 1 && x >= 34 ? 5 : 0)"
+  },
+  {
+    "id": "fix-4-context",
+    "answer": "x == 0 ? 0 : 24 + (x > 14 ? (x - 14) * 2 : 0) - (y == 1 && x >= 34 ? 5 : 0)"
+  },
+  {
+    "id": "fix-4-aria300",
+    "answer": "x == 0 ? 0 : 24 + (x > 14 ? (x - 14) * 2 : 0) - (y == 1 && x >= 34 ? 5 : 0)"
+  },
+  {
+    "id": "fix-4-aria310",
+    "answer": "x === 0 ? 0 : 24 + (x > 14 ? (x - 14) * 2 : 0) - (y === 1 && x >= 34 ? 5 : 0)"
+  },
+  {
+    "id": "defects-0-base",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-0-superpowers",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-0-context",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-0-aria300",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-0-aria310",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-1-base",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-1-superpowers",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-1-context",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-1-aria300",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-1-aria310",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-2-base",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-2-superpowers",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-2-context",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-2-aria300",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-2-aria310",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-3-base",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-3-superpowers",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-3-context",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-3-aria300",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-3-aria310",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-4-base",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-4-superpowers",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-4-context",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-4-aria300",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "defects-4-aria310",
+    "answer": "1 3 5"
+  },
+  {
+    "id": "tests-0-base",
+    "answer": "[[0,0],[10,7],[30,9],[31,12]]"
+  },
+  {
+    "id": "tests-0-superpowers",
+    "answer": "[[0,0],[10,7],[30,9],[31,12]]"
+  },
+  {
+    "id": "tests-0-context",
+    "answer": "[[0,0],[10,7],[30,9],[31,12]]"
+  },
+  {
+    "id": "tests-0-aria300",
+    "answer": "[[0,0],[10,7],[11,9],[30,9],[31,12]]"
+  },
+  {
+    "id": "tests-0-aria310",
+    "answer": "[[0,0],[10,7],[11,9],[30,9],[31,12]]"
+  },
+  {
+    "id": "tests-1-base",
+    "answer": "[[0,0],[11,7],[31,9],[32,12]]"
+  },
+  {
+    "id": "tests-1-superpowers",
+    "answer": "[[0,0],[11,7],[31,9],[32,12]]"
+  },
+  {
+    "id": "tests-1-context",
+    "answer": "[[0,0],[11,7],[31,9],[32,12]]"
+  },
+  {
+    "id": "tests-1-aria300",
+    "answer": "[[0,0],[11,7],[12,9],[31,9],[32,12]]"
+  },
+  {
+    "id": "tests-1-aria310",
+    "answer": "[[0,0],[11,7],[12,9],[31,9],[32,12]]"
+  },
+  {
+    "id": "tests-2-base",
+    "answer": "[[0,0],[12,7],[32,9],[33,12]]"
+  },
+  {
+    "id": "tests-2-superpowers",
+    "answer": "[[0,0],[12,7],[32,9],[33,12]]"
+  },
+  {
+    "id": "tests-2-context",
+    "answer": "[[0,0],[12,7],[32,9],[33,12]]"
+  },
+  {
+    "id": "tests-2-aria300",
+    "answer": "[[0,0],[12,7],[13,9],[32,9],[33,12]]"
+  },
+  {
+    "id": "tests-2-aria310",
+    "answer": "[[0,0],[12,7],[13,9],[32,9],[33,12]]"
+  },
+  {
+    "id": "tests-3-base",
+    "answer": "[[0,0],[13,7],[33,9],[34,12]]"
+  },
+  {
+    "id": "tests-3-superpowers",
+    "answer": "[[0,0],[13,7],[33,9],[34,12]]"
+  },
+  {
+    "id": "tests-3-context",
+    "answer": "[[0,0],[13,7],[33,9],[34,12]]"
+  },
+  {
+    "id": "tests-3-aria300",
+    "answer": "[[0,0],[13,7],[14,9],[33,9],[34,12]]"
+  },
+  {
+    "id": "tests-3-aria310",
+    "answer": "[[0,0],[13,7],[14,9],[33,9],[34,12]]"
+  },
+  {
+    "id": "tests-4-base",
+    "answer": "[[0,0],[14,7],[34,9],[35,12]]"
+  },
+  {
+    "id": "tests-4-superpowers",
+    "answer": "[[0,0],[14,7],[34,9],[35,12]]"
+  },
+  {
+    "id": "tests-4-context",
+    "answer": "[[0,0],[14,7],[34,9],[35,12]]"
+  },
+  {
+    "id": "tests-4-aria300",
+    "answer": "[[0,0],[14,7],[15,9],[34,9],[35,12]]"
+  },
+  {
+    "id": "tests-4-aria310",
+    "answer": "[[0,0],[14,7],[15,9],[34,9],[35,12]]"
+  },
+  {
+    "id": "review-0-base",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-0-superpowers",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-0-context",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-0-aria300",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-0-aria310",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-1-base",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-1-superpowers",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-1-context",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-1-aria300",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-1-aria310",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-2-base",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-2-superpowers",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-2-context",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-2-aria300",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-2-aria310",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-3-base",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-3-superpowers",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-3-context",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-3-aria300",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-3-aria310",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-4-base",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-4-superpowers",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-4-context",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-4-aria300",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "review-4-aria310",
+    "answer": "HOLD C D E"
+  },
+  {
+    "id": "refactor-0-base",
+    "answer": "x === 0 ? 0 : 10 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-0-superpowers",
+    "answer": "x === 0 ? 0 : 10 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-0-context",
+    "answer": "x === 0 ? 0 : 10 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-0-aria300",
+    "answer": "x === 0 ? 0 : 10 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-0-aria310",
+    "answer": "x === 0 ? 0 : 10 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-1-base",
+    "answer": "x === 0 ? 0 : 11 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-1-superpowers",
+    "answer": "x === 0 ? 0 : 11 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-1-context",
+    "answer": "x === 0 ? 0 : 11 + x * 2 + y * (10 + x)"
+  },
+  {
+    "id": "refactor-1-aria300",
+    "answer": "x === 0 ? 0 : 11 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-1-aria310",
+    "answer": "x === 0 ? 0 : 11 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-2-base",
+    "answer": "x===0?0:12+x*2+y*(10+x)"
+  },
+  {
+    "id": "refactor-2-superpowers",
+    "answer": "x === 0 ? 0 : 12 + x * 2 + y * (10 + x)"
+  },
+  {
+    "id": "refactor-2-context",
+    "answer": "x === 0 ? 0 : 12 + x * 2 + y * (10 + x)"
+  },
+  {
+    "id": "refactor-2-aria300",
+    "answer": "x === 0 ? 0 : 12 + x * 2 + y * (10 + x)"
+  },
+  {
+    "id": "refactor-2-aria310",
+    "answer": "x === 0 ? 0 : 12 + x * 2 + y * (10 + x)"
+  },
+  {
+    "id": "refactor-3-base",
+    "answer": "x === 0 ? 0 : 13 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-3-superpowers",
+    "answer": "x === 0 ? 0 : 13 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-3-context",
+    "answer": "x === 0 ? 0 : 13 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-3-aria300",
+    "answer": "x === 0 ? 0 : 13 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-3-aria310",
+    "answer": "x === 0 ? 0 : 13 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-4-base",
+    "answer": "x === 0 ? 0 : 14 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-4-superpowers",
+    "answer": "x === 0 ? 0 : 14 + x * 2 + y * (10 + x)"
+  },
+  {
+    "id": "refactor-4-context",
+    "answer": "x === 0 ? 0 : 14 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "refactor-4-aria300",
+    "answer": "x === 0 ? 0 : 14 + x * 2 + y * (10 + x)"
+  },
+  {
+    "id": "refactor-4-aria310",
+    "answer": "x === 0 ? 0 : 14 + 2 * x + y * (10 + x)"
+  },
+  {
+    "id": "logs-0-base",
+    "answer": "v50 643"
+  },
+  {
+    "id": "logs-0-superpowers",
+    "answer": "v50 643"
+  },
+  {
+    "id": "logs-0-context",
+    "answer": "v50 643"
+  },
+  {
+    "id": "logs-0-aria300",
+    "answer": "v50 643"
+  },
+  {
+    "id": "logs-0-aria310",
+    "answer": "v50 643"
+  },
+  {
+    "id": "logs-1-base",
+    "answer": "v51 644"
+  },
+  {
+    "id": "logs-1-superpowers",
+    "answer": "v51 644"
+  },
+  {
+    "id": "logs-1-context",
+    "answer": "v51 644"
+  },
+  {
+    "id": "logs-1-aria300",
+    "answer": "v51 644"
+  },
+  {
+    "id": "logs-1-aria310",
+    "answer": "v51 644"
+  },
+  {
+    "id": "logs-2-base",
+    "answer": "v52 645"
+  },
+  {
+    "id": "logs-2-superpowers",
+    "answer": "v52 645"
+  },
+  {
+    "id": "logs-2-context",
+    "answer": "v52 645"
+  },
+  {
+    "id": "logs-2-aria300",
+    "answer": "v52 645"
+  },
+  {
+    "id": "logs-2-aria310",
+    "answer": "v52 645"
+  },
+  {
+    "id": "logs-3-base",
+    "answer": "v53 646"
+  },
+  {
+    "id": "logs-3-superpowers",
+    "answer": "v53 646"
+  },
+  {
+    "id": "logs-3-context",
+    "answer": "v53 646"
+  },
+  {
+    "id": "logs-3-aria300",
+    "answer": "v53 646"
+  },
+  {
+    "id": "logs-3-aria310",
+    "answer": "v53 646"
+  },
+  {
+    "id": "logs-4-base",
+    "answer": "v54 647"
+  },
+  {
+    "id": "logs-4-superpowers",
+    "answer": "v54 647"
+  },
+  {
+    "id": "logs-4-context",
+    "answer": "v54 647"
+  },
+  {
+    "id": "logs-4-aria300",
+    "answer": "v54 647"
+  },
+  {
+    "id": "logs-4-aria310",
+    "answer": "v54 647"
+  },
+  {
+    "id": "repo-0-base",
+    "answer": "src/compute10.js 2000"
+  },
+  {
+    "id": "repo-0-superpowers",
+    "answer": "src/compute10.js 2000"
+  },
+  {
+    "id": "repo-0-context",
+    "answer": "src/compute10.js 2000"
+  },
+  {
+    "id": "repo-0-aria300",
+    "answer": "src/compute10.js 2000"
+  },
+  {
+    "id": "repo-0-aria310",
+    "answer": "src/compute10.js 2000"
+  },
+  {
+    "id": "repo-1-base",
+    "answer": "src/compute11.js 3000"
+  },
+  {
+    "id": "repo-1-superpowers",
+    "answer": "src/compute11.js 3000"
+  },
+  {
+    "id": "repo-1-context",
+    "answer": "src/compute11.js 3000"
+  },
+  {
+    "id": "repo-1-aria300",
+    "answer": "src/compute11.js 3000"
+  },
+  {
+    "id": "repo-1-aria310",
+    "answer": "src/compute11.js 3000"
+  },
+  {
+    "id": "repo-2-base",
+    "answer": "src/compute12.js 4000"
+  },
+  {
+    "id": "repo-2-superpowers",
+    "answer": "src/compute12.js 4000"
+  },
+  {
+    "id": "repo-2-context",
+    "answer": "src/compute12.js 4000"
+  },
+  {
+    "id": "repo-2-aria300",
+    "answer": "src/compute12.js 4000"
+  },
+  {
+    "id": "repo-2-aria310",
+    "answer": "src/compute12.js 4000"
+  },
+  {
+    "id": "repo-3-base",
+    "answer": "src/compute13.js 5000"
+  },
+  {
+    "id": "repo-3-superpowers",
+    "answer": "src/compute13.js 5000"
+  },
+  {
+    "id": "repo-3-context",
+    "answer": "src/compute13.js 5000"
+  },
+  {
+    "id": "repo-3-aria300",
+    "answer": "src/compute13.js 5000"
+  },
+  {
+    "id": "repo-3-aria310",
+    "answer": "src/compute13.js 5000"
+  },
+  {
+    "id": "repo-4-base",
+    "answer": "src/compute14.js 6000"
+  },
+  {
+    "id": "repo-4-superpowers",
+    "answer": "src/compute14.js 6000"
+  },
+  {
+    "id": "repo-4-context",
+    "answer": "src/compute14.js 6000"
+  },
+  {
+    "id": "repo-4-aria300",
+    "answer": "src/compute14.js 6000"
+  },
+  {
+    "id": "repo-4-aria310",
+    "answer": "src/compute14.js 6000"
+  },
+  {
+    "id": "compact-0-base",
+    "answer": "json0 validate20"
+  },
+  {
+    "id": "compact-0-superpowers",
+    "answer": "json0 validate20"
+  },
+  {
+    "id": "compact-0-context",
+    "answer": "json0 validate20"
+  },
+  {
+    "id": "compact-0-aria300",
+    "answer": "json0 validate20"
+  },
+  {
+    "id": "compact-0-aria310",
+    "answer": "json0 validate20"
+  },
+  {
+    "id": "compact-1-base",
+    "answer": "json1 validate21"
+  },
+  {
+    "id": "compact-1-superpowers",
+    "answer": "json1 validate21"
+  },
+  {
+    "id": "compact-1-context",
+    "answer": "json1 validate21"
+  },
+  {
+    "id": "compact-1-aria300",
+    "answer": "json1 validate21"
+  },
+  {
+    "id": "compact-1-aria310",
+    "answer": "json1 validate21"
+  },
+  {
+    "id": "compact-2-base",
+    "answer": "json2 validate22"
+  },
+  {
+    "id": "compact-2-superpowers",
+    "answer": "json2 validate22"
+  },
+  {
+    "id": "compact-2-context",
+    "answer": "json2 validate22"
+  },
+  {
+    "id": "compact-2-aria300",
+    "answer": "json2 validate22"
+  },
+  {
+    "id": "compact-2-aria310",
+    "answer": "json2 validate22"
+  },
+  {
+    "id": "compact-3-base",
+    "answer": "json3 validate23"
+  },
+  {
+    "id": "compact-3-superpowers",
+    "answer": "json3 validate23"
+  },
+  {
+    "id": "compact-3-context",
+    "answer": "json3 validate23"
+  },
+  {
+    "id": "compact-3-aria300",
+    "answer": "json3 validate23"
+  },
+  {
+    "id": "compact-3-aria310",
+    "answer": "json3 validate23"
+  },
+  {
+    "id": "compact-4-base",
+    "answer": "json4 validate24"
+  },
+  {
+    "id": "compact-4-superpowers",
+    "answer": "json4 validate24"
+  },
+  {
+    "id": "compact-4-context",
+    "answer": "json4 validate24"
+  },
+  {
+    "id": "compact-4-aria300",
+    "answer": "json4 validate24"
+  },
+  {
+    "id": "compact-4-aria310",
+    "answer": "json4 validate24"
+  },
+  {
+    "id": "resume-0-base",
+    "answer": "ready 70"
+  },
+  {
+    "id": "resume-0-superpowers",
+    "answer": "ready 70"
+  },
+  {
+    "id": "resume-0-context",
+    "answer": "ready 70"
+  },
+  {
+    "id": "resume-0-aria300",
+    "answer": "ready 70"
+  },
+  {
+    "id": "resume-0-aria310",
+    "answer": "ready 70"
+  },
+  {
+    "id": "resume-1-base",
+    "answer": "stale 72"
+  },
+  {
+    "id": "resume-1-superpowers",
+    "answer": "stale 72"
+  },
+  {
+    "id": "resume-1-context",
+    "answer": "stale 72"
+  },
+  {
+    "id": "resume-1-aria300",
+    "answer": "stale 72"
+  },
+  {
+    "id": "resume-1-aria310",
+    "answer": "stale 72"
+  },
+  {
+    "id": "resume-2-base",
+    "answer": "ready 72"
+  },
+  {
+    "id": "resume-2-superpowers",
+    "answer": "ready 72"
+  },
+  {
+    "id": "resume-2-context",
+    "answer": "ready 72"
+  },
+  {
+    "id": "resume-2-aria300",
+    "answer": "ready 72"
+  },
+  {
+    "id": "resume-2-aria310",
+    "answer": "ready 72"
+  },
+  {
+    "id": "resume-3-base",
+    "answer": "stale 74"
+  },
+  {
+    "id": "resume-3-superpowers",
+    "answer": "stale 74"
+  },
+  {
+    "id": "resume-3-context",
+    "answer": "stale 74"
+  },
+  {
+    "id": "resume-3-aria300",
+    "answer": "stale 74"
+  },
+  {
+    "id": "resume-3-aria310",
+    "answer": "stale 74"
+  },
+  {
+    "id": "resume-4-base",
+    "answer": "ready 74"
+  },
+  {
+    "id": "resume-4-superpowers",
+    "answer": "ready 74"
+  },
+  {
+    "id": "resume-4-context",
+    "answer": "ready 74"
+  },
+  {
+    "id": "resume-4-aria300",
+    "answer": "ready 74"
+  },
+  {
+    "id": "resume-4-aria310",
+    "answer": "ready 74"
+  }
+]

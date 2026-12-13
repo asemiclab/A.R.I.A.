@@ -39,3 +39,5 @@ skills/verification-before-completion/scripts/workflow.mjs
 skills/verification-before-completion/SKILL.md
 skills/writing-plans/SKILL.md
 skills/writing-skills/SKILL.md
+skills/using-aria/scripts/capture.mjs
+skills/using-aria/scripts/context.mjs

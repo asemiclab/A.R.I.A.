@@ -94,6 +94,22 @@ export function discriminate(e){
  return {sensitive:Object.values(gates).every(Boolean),missing:Object.keys(gates).filter(k=>!gates[k])};
 }
 
+export function compare({baseline,candidate}){
+ const metrics=events=>{
+  const report=diagnose(events);
+  requireThat(report.completeUsage && !events.some(e=>e.type==='turn.failed'),'Incomplete usage');
+  let input=0,output=0,cached=0;
+  for(const {usage:u} of events.filter(e=>e.type==='turn.completed')){
+   input+=u.input_tokens;output+=u.output_tokens;
+   if(cached!==null)cached=Number.isSafeInteger(u.cached_input_tokens)&&u.cached_input_tokens>=0&&u.cached_input_tokens<=u.input_tokens?cached+u.cached_input_tokens:null;
+  }
+  return {input,output,cached,turns:report.turns,repeats:report.repeats};
+ };
+ const a=metrics(baseline),b=metrics(candidate);
+ requireThat(a.turns===b.turns,'Unequal turn counts');
+ return {baseline:a,candidate:b,inputSaved:a.input-b.input,totalSaved:a.input+a.output-b.input-b.output};
+}
+
 export function diagnose(events){
  requireThat(Array.isArray(events),'Expected an array of Codex JSONL events');
  let actions=0,failedActions=0,repeats=0,turns=0,missing=0,tokens=0,known=0,unclosed=0;
@@ -125,10 +141,11 @@ if(process.argv[1]&&realpathSync(process.argv[1])===fileURLToPath(import.meta.ur
   const input=readFileSync(0,'utf8').replace(/^\uFEFF/,'').trim();
   let result;
   if(cmd==='diagnose')result=diagnose(input?input.split(/\r?\n/).filter(s=>s.trim()).map(s=>JSON.parse(s)):[]);
+  else if(cmd==='compare')result=compare(JSON.parse(input));
   else if(cmd==='schedule')result=schedule(JSON.parse(input));
   else if(cmd==='route')result=route(JSON.parse(input).prompt);
   else if(cmd==='control')result=discriminate(JSON.parse(input));
-  else throw Error('Use route | schedule | control | diagnose via stdin');
+  else throw Error('Use route | schedule | control | compare | diagnose via stdin');
   console.log(JSON.stringify(result));
  }catch(e){console.error(e instanceof SyntaxError?'Invalid JSON input':e.message);process.exitCode=1}
 }

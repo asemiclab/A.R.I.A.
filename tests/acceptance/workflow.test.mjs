@@ -79,6 +79,14 @@ test('mixed workflow, manual binding, clean review input and stale checks',async
   const checked=x.call(2,'check','SUM-1');
   assert.equal(checked.rows[0].status,'passed');
   assert.equal(checked.rows[1].status,'manual');
+  const ctx=fileURLToPath(new URL('../../skills/using-aria/scripts/context.mjs',import.meta.url));
+  const find=()=>spawnSync(process.execPath,[ctx,'check','SUM-1','unit','ran empty'],{cwd:x.root,encoding:'utf8'});
+  const cached=JSON.parse(find().stdout);
+  assert.equal(cached.sha256,checked.logs[0].sha256);
+  assert.equal(cached.stale,false);assert.equal(cached.literalMatches,1);
+  x.write('sum.cjs','changed');
+  assert.match(find().stderr,/stale/);
+  x.write('sum.cjs','module.exports = list => list.reduce((a,b)=>a+b,0);');
   assert.equal(x.run('observe','SUM-1','R_UI','pass','looks good','wrong').status,1);
   x.call(2,'observe','SUM-1','R_UI','pass','looks good',checked.digest);
   await execute(x.root,['review','SUM-1','codex'],async (provider,p)=>{

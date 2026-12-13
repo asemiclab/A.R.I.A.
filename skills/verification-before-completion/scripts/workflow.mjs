@@ -135,6 +135,7 @@ function summarize(root,state,history) {
     rows.some(r=>r.status==='failed' || r.status==='unchecked')?'blocked':!review?'needs_review':'manual';
   const evidence=history.findLast(e=>e.type==='checked' && e.digest===run?.digest);
   return {task:plan.task,status,ready,stale,digest:run?.digest,head:run?.snapshot.head,
+    logs:run?.measurements.filter(m=>m.log).map(m=>({check:m.id,...m.log})),
     plan:state.path,reviewer:review?.provider,rows,findings,last,evidence:evidence?.file};
 }
 

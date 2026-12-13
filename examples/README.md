@@ -1,17 +1,11 @@
-# Try A.R.I.A. locally
+# Three offline demos
 
-Run these commands from the root of a clone of the main branch. You need Git and Node.js 20.12+.
+Run from the root of the source tree with Node.js 20.12+ and Git on PATH. These scripts create temporary repositories and invoke the packaged commands. No account or model is required.
 
-```sh
-node examples/acceptance.mjs
-node examples/memory.mjs
-node examples/compare.mjs
-```
+| Command | What it verifies |
+| --- | --- |
+| `node examples/context.mjs` | Finds one error in 1,500,033 bytes, checks the digest and detects a change before purging the saved log. |
+| `node examples/acceptance.mjs` | A passing check still needs review. Editing the input makes the result stale. A fresh check exposes a broken empty sum. |
+| `node examples/memory.mjs` | A checkpoint turns stale when stock changes from 77 to 79. A format change conflicts with a recorded decision. |
 
-- **Acceptance** tests an empty sum, breaks the implementation, then checks whether the old result still applies. The final status should be `blocked`.
-- **Memory** changes an input file and checks a proposed change to an approved export format. Expect `ready`, `stale` and `conflict`. Add `--ru` for Russian output.
-- **Comparison** recalculates scores and token totals from 225 recorded sessions. It does not run any models.
-
-The first two demos use disposable Git repositories and remove them when finished. No Codex account, package installation or server is needed.
-
-[Back to A.R.I.A.](../README.md)
+[Overview](../README.md) · [Русский](../README.ru.md) · [How checks work](../ARCHITECTURE.md)

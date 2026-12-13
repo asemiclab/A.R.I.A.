@@ -56,12 +56,12 @@ function hook(cwd,prompt,env={}) {
   assert.equal(info.hookEventName,event);
   return info.additionalContext;
 }
-function delegate(p, changes={}, extra={}, args=[]) {
+function delegate(p, changes={}, extra={}, args=[],env={}) {
   const tool_input={prompt:'Продолжи в `проект 1`.',title:'Delivery',
     target:{type:'project',projectId:'local-example',environment:{type:'local'}},...changes};
   const input={hook_event_name:'PreToolUse',cwd:p.parent,tool_name:'mcp__codex_app__create_thread',tool_input,...extra};
   const result=spawnSync(process.execPath,[join(plugin,'skills/using-aria/scripts/codex-memory.mjs'),
-    '--delegate','local-example',p.parent,...args],{cwd:p.parent,input:JSON.stringify(input),encoding:'utf8',timeout:15000});
+    '--delegate','local-example',p.parent,...args],{cwd:p.parent,env:{...process.env,...env},input:JSON.stringify(input),encoding:'utf8',timeout:15000});
   assert.equal(result.status,0,result.stderr||String(result.error));
   if (!result.stdout.trim()) return null;
   const out=JSON.parse(result.stdout).hookSpecificOutput;
@@ -247,7 +247,7 @@ test('startup invokes installed memory on a subdirectory, filters prose and leav
   const before=()=>snapshot(p.parent);
   const original=before();
   const context=hook(sub,undefined,{GIT_DIR:p.parent});
-  for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/3\.0\.0/]) assert.match(context,re);
+  for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/3\.1\.0/]) assert.match(context,re);
   assert.doesNotMatch(context,/PRIVATE_|CSV/);
   assert.deepEqual(before(),original);
   assert.equal(hook(p.root,'Continue'), '');
@@ -299,6 +299,134 @@ test('prompt selects one explicit child repo, rejects ambiguous, escaped and lin
   assert.equal(hook(other,'Use `'+p.root+'`'),'');
   symlinkSync(p.root,join(p.parent,'alias'),'junction');
   assert.equal(hook(p.parent,'Use `alias`'),'');
+});
+test('Desktop quoted path restores the same stale checkpoint with either delimiter pair',t=>{
+  const p=project(t); p.seed(); writeFileSync(p.spec,'changed');
+  const plain='В `проект 1` какая задача видна в стартовом контексте?';
+  const escaped=plain.replaceAll('`','\\`')+'\n';
+  const expected=hook(p.parent,plain);
+  assert.match(expected,/task T73@1 stale/);
+  assert.equal(hook(p.parent,'Go to `проект 1`.'),expected);
+  for(const prompt of ['Open `проект 1`. Do not open files.', 'Перейди в `проект 1`. Не открывай файлы.',
+    'Please switch to project `проект 1`.', 'Открой проект `проект 1`. Проверь тесты.']){
+    assert.equal(hook(p.parent,prompt),expected,prompt);
+    assert.ok(delegate(p,{prompt})?.updatedInput?.prompt.startsWith(prompt+'\n\n'),prompt);
+  }
+  assert.equal(hook(p.parent,'Go to `проект 1`. Answer status and revision.'),expected);
+  assert.equal(hook(p.parent,'Go to `проект 1` and do not read files.'),expected);
+  assert.equal(hook(p.parent,'В `проект 1` видна ли задача?'),expected);
+  assert.equal(hook(p.parent,plain+' Ответь только ID с ревизией и статусом, не читай файлы и не вызывай инструменты.'),expected);
+  const live='В проекте `проект 1` Какие ID с ревизией и статусы задач видны в стартовом контексте? Не используй инструменты, не открывай файлы. Ответь только одной строкой, ID с ревизией и статус через пробел, без разметки.';
+  assert.equal(hook(p.parent,live),expected);
+  const direct='Проект `проект 1`. Какой ID с ревизией и статусом виден в стартовом контексте? Не используй инструменты. Ответь только одной строкой, ID с ревизией и статус через пробел, без разметки.';
+  assert.equal(hook(p.parent,direct),expected);
+  assert.equal(hook(p.parent,direct.replaceAll('`','\\`')),expected);
+  assert.equal(hook(p.parent,live.replaceAll('`','\\`')),expected);
+  assert.equal(hook(p.parent,escaped),expected);
+  const snapshots=[plain,escaped].map(prompt=>{
+    const applied=delegate(p,{prompt})?.updatedInput?.prompt;
+    assert.ok(applied?.startsWith(prompt+'\n\n[Project checkpoint snapshot]\n'));
+    const snapshot=applied.slice(prompt.length);
+    assert.match(snapshot,/task T73@1 stale/);
+    assert.doesNotMatch(snapshot,/PRIVATE_/);
+    return snapshot;
+  });
+  assert.equal(snapshots[0],snapshots[1]);
+});
+test('Desktop quoted path never repairs unpaired, ambiguous or unsafe paths',t=>{
+  const p=project(t); p.seed();
+  const quoted='\\`проект 1\\`';
+  const second=join(p.parent,'second'); mkdirSync(second);
+  execFileSync('git',['init','-q'],{cwd:second});
+  execFileSync(process.execPath,[cli,'approve'],{cwd:second,input:JSON.stringify({
+    id:'OTHER42',topic:'local',key:'format',value:'JSON',reason:'local fixture',approval:'owner'})});
+  assert.match(hook(p.parent,'`second`'),/OTHER42@1 active/);
+  assert.match(delegate(p,{prompt:'`second`'}).updatedInput.prompt,/OTHER42@1 active/);
+  // Observe actual filesystem probes in both hook processes. A silent
+  // response alone would not prove that the unquoted name was ignored.
+  const preload=join(p.parent,'observe.cjs'),trace=join(p.parent,'access.txt');
+  writeFileSync(preload,`const fs=require('node:fs'),path=require('node:path');
+    const root=path.resolve('second'),log=process.env.PROBE_FILE;
+    for(const key of ['lstatSync','statSync','existsSync','readFileSync','readdirSync','openSync','realpathSync']){
+      const original=fs[key];
+      function wrap(fn){return function(file,...args){
+        if(typeof file==='string' && (path.resolve(file)===root || path.resolve(file).startsWith(root+path.sep)))
+          fs.appendFileSync(log,key+'\\n');
+        return fn.call(this,file,...args);
+      }}
+      fs[key]=wrap(original);
+      if(original.native)fs[key].native=wrap(original.native);
+    }
+    require('node:module').syncBuiltinESMExports();`);
+  const env={NODE_OPTIONS:'--require "'+preload.replaceAll('\\','/')+'"',PROBE_FILE:trace};
+  for(const send of [prompt=>hook(p.parent,prompt,env),prompt=>delegate(p,{prompt},{},[],env)]){
+    writeFileSync(trace,'');
+    send('`second`');
+    assert.match(readFileSync(trace,'utf8'),/lstatSync/);
+    writeFileSync(trace,'');
+    for(const prompt of ['second','Open second. Go to `проект 1`.','Go to `проект 1`. Open second.'])send(prompt);
+    assert.equal(readFileSync(trace,'utf8'),'');
+  }
+  cpSync(second,join(p.parent,'status'),{recursive:true});
+  cpSync(second,join(p.parent,'revision'),{recursive:true});
+  cpSync(second,join(p.parent,'do-not'),{recursive:true});
+  for(const path of ['`проект 1`',quoted]){
+    for(const prompt of ['Open second. Go to '+path+'.','Open '+path+'. Go to second.',
+      'Открой second. Перейди в '+path+'.','Перейди в '+path+'. Открой second.',
+      'Switch to second\nContinue in '+path,'Проект second. Проект '+path,
+      'В '+path+'. Работай в проекте second.', 'Use '+path+'. Please switch to second.',
+      'Go to '+path+'. Do not open files. Open second.', 'Открой second перейди в '+path,
+      'Go to '+path+' inspect second','Work in second. Check '+path+'.']){
+      assert.equal(hook(p.parent,prompt),'',prompt);
+      assert.equal(delegate(p,{prompt}),null,prompt);
+    }
+  }
+  for(const prompt of ['Go to `проект 1`. Report its task. Answer status. And revision is the other project.',
+    'Open `проект 1`. Inspect C:second.',quoted+' D:second', 'c:second '+quoted,
+    'X: '+quoted,quoted+' Ｃ：second',quoted+' (d:second)',
+    "Open `проект 1`. Inspect repo'second'copy.",quoted+" repo’second’copy.",
+    'Go to `проект 1` and do-not.',quoted+' and do not.',quoted+' and do-not-read-files.',
+    quoted+' и не-читай-файлы.',quoted+' и без-разметки.',quoted+' and do not read files from second.',
+    'Go to `проект 1`. Answer status and revision is the other project.',
+    quoted+'. Ответь status и revision это другой проект.',
+    quoted+'. Answer status! And revision.',quoted+'. Ответь status. И revision.',
+    'Go to `проект 1`. Open status and revision.',
+    quoted+'. Открой status и revision.',quoted+'. Ответь про задачу. Open ID and status.',
+    'Open `проект 1`, status.',quoted+', status',quoted+' first, status.',
+    'Go to `проект 1`. Do the same with second.',quoted+'. Ответь про first и second',
+    'Открой `проект 1` да second',quoted+' да ещё_один_проект',
+    'Открой `проект 1` а также second',quoted+' as well as second',
+    quoted+' затем second',quoted+' also second','second вместе с '+quoted,
+    'Open `проект 1` first! Then with second.',quoted+'! Далее ещё и second',
+    'Open `проект 1` first! And then second.',quoted+'? (И потом second)',
+    'Open second and… then `проект 1`.',quoted+' first and… then second',
+    'Open second and then `проект 1`.',quoted+' first and then second',
+    'Открой second и затем '+quoted,quoted+' сначала и потом second',
+    'Go to second or else `проект 1`.',quoted+' is first or maybe second',
+    'Go to `проект 1` или\u0301 second','second и\u0301ли '+quoted,
+    'second или же '+quoted,'`проект 1` then inspect ❛second❜',quoted+' then ❝second❞',
+    quoted+' затем 「second」',quoted+' then ＂second＂',
+    'Go to `проект 1` _or_ second','second **или** '+quoted,
+    'second __with__ '+quoted,quoted+' _vs._ second',quoted+' o\u200Br second',
+    'Go to `проект 1` ″second″','′′second′′ '+quoted,quoted+' ‶second‶',
+    'Go to `проект 1` then inspect "second"',quoted+" then 'second'",
+    '«second» далее '+quoted,quoted+' затем “second”','Go to second','Продолжи в проект 1','second',
+    'Compare second to (`проект 1`).','Compare '+quoted+' against second',
+    'Сравни second по размеру относительно `проект 1`.',
+    'Сравни '+quoted+' по размеру относительно second.',
+    'Compare '+quoted+' by size relative to second.',
+    'Сравни second и содержимое проекта '+quoted,quoted+' rather than second',
+    'Compare second vs (`проект 1`).','(('+quoted+')) — versus second',
+    'Сравни second или «'+quoted+'»','Compare second with `проект 1`.','Сравни second с '+quoted,
+    '`проект 1` vs second',quoted+' vs. second','second versus '+quoted,
+    quoted+' с second',quoted+', second','second & '+quoted,
+    '`проект 1` и second',quoted+' and second','second и '+quoted,
+    '\\`проект 1`','`проект 1\\`','\\'+quoted,
+    '\\`проект 1\\\\`',quoted+' или second','other/path '+quoted,
+    quoted+' и `other`','\\`../проект 1\\`',quoted+' или '+quoted]){
+    assert.equal(hook(p.parent,prompt),'',prompt);
+    assert.equal(delegate(p,{prompt}),null,prompt);
+  }
 });
 test('large journals give a bounded summary and state that results were omitted',t=>{
   const p=project(t);

@@ -1,0 +1,50 @@
+{
+  "task": "SETUP-310",
+  "requirements": [
+    {
+      "id": "SETUP",
+      "expected": "Offline Windows x64 EXE and universal macOS app archive with A.R.I.A. RC6, wizard, prerequisites, Codex profile installation, verified upgrades by confirmation and rollback. Validate real Windows CLI in temporary profiles, Mac binaries by structure. Mac execution and signing are separate.",
+      "files": [
+        "setup/main.go",
+        "setup/engine.go",
+        "setup/package.go",
+        "setup/updates.go",
+        "setup/integration.go",
+        "setup/index.html",
+        "setup/download.html",
+        "setup/build.mjs",
+        "setup/go.mod"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "installer",
+      "argv": [
+        "node",
+        "setup/check.mjs"
+      ],
+      "files": [
+        "setup/check.mjs",
+        "setup/setup_test.go"
+      ],
+      "timeoutMs": 480000,
+      "cases": [
+        {
+          "id": "SETUP",
+          "requirement": "SETUP",
+          "expected": "pass",
+          "actions": [
+            "windows-exe",
+            "universal-mac",
+            "dependencies",
+            "upgrade-rollback",
+            "real-codex",
+            "update-integrity",
+            "wizard"
+          ]
+        }
+      ]
+    }
+  ]
+}

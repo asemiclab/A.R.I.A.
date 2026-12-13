@@ -1,46 +1,11 @@
-import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, lstatSync, readFileSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ensure, fields, hash } from './contract.mjs';
-import { resolveExecutable } from './snapshot.mjs';
+import { collect } from '../../using-aria/scripts/capture.mjs';
 
 const maxBytes = 1024 * 1024;
-
-function collect(child, timeoutMs) {
-  return new Promise(resolve=>{
-    let error = '';
-    const chunks = [];
-    let size = 0;
-    function stop(reason) {
-      if (error) return;
-      error = reason;
-      if (child.pid && process.platform==='win32') {
-        spawnSync(join(process.env.SystemRoot,'System32','taskkill.exe'),['/pid',String(child.pid),'/T','/F'],
-          {windowsHide:true,stdio:'ignore',timeout:4000});
-      } else if (child.pid) {
-        try { process.kill(-child.pid,'SIGKILL'); } catch { /* Already exited. */ }
-      }
-      child.kill('SIGKILL');
-      child.stdout.destroy();
-      child.stderr.destroy();
-    }
-    const timer=setTimeout(()=>stop('Превышено время проверки'),timeoutMs);
-    function record(data) {
-      size+=data.length;
-      if (size>maxBytes) stop('Вывод превышает 1 МиБ');
-      else chunks.push(data);
-    }
-    child.stdout.on('data',record);
-    child.stderr.on('data',record);
-    child.on('error',e=>{error=e.message;});
-    child.once('close',(code,signal)=>{
-      clearTimeout(timer);
-      resolve({code,signal,error,output:Buffer.concat(chunks).toString('utf8')});
-    });
-  });
-}
 
 function measurements(check, report, verification, digest) {
   fields(report,['schema_version','verification_id','candidate_digest','cases'],'report');
@@ -71,13 +36,9 @@ export async function runCheck(root, check, digest) {
   const reportPath=join(temp,'result.json');
   const result={id:check.id,argv:check.argv,verification,digest,started:new Date().toISOString(),cases:[]};
   try {
-    const child=spawn(resolveExecutable(root,check.argv[0]),check.argv.slice(1),{
-      cwd:root,windowsHide:true,detached:process.platform!=='win32',stdio:['ignore','pipe','pipe'],
-      env:{...process.env,ARIA_PROJECT_REPORT_PATH:reportPath,ARIA_PROJECT_VERIFICATION_ID:verification,
-        ARIA_PROJECT_CANDIDATE_DIGEST:digest}
-    });
-    Object.assign(result,await collect(child,check.timeoutMs??120000));
-    if (result.error) return result;
+    const env={...process.env,ARIA_PROJECT_REPORT_PATH:reportPath,ARIA_PROJECT_VERIFICATION_ID:verification,
+      ARIA_PROJECT_CANDIDATE_DIGEST:digest};
+    Object.assign(result,await collect(root,check.argv,env,check.timeoutMs??120000,{digest,verification}));
     const info=lstatSync(reportPath);
     ensure(info.isFile() && info.nlink===1 && info.size<=maxBytes,'Отчёт должен быть файлом до 1 МиБ');
     const data=readFileSync(reportPath,'utf8');

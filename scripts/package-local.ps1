@@ -30,7 +30,8 @@ foreach ($name in $paths) {
         throw "Unsafe package path: $name"
     }
     $path = $root
-    foreach ($part in $name.Split('/')) {
+    $sourceName = if ($name -ceq 'README.md') { 'packaging/plugin-readme.md' } else { $name }
+    foreach ($part in $sourceName.Split('/')) {
         $path = Join-Path $path $part
         if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) {
             throw "Linked package input: $path"

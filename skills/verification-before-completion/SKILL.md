@@ -18,3 +18,5 @@ A green test compares a constant to itself. Run it against a failing implementat
 ## Evidence
 
 Return task ID, snapshot digest, failed or missing requirements, review disposition, manual evidence and status. An interrupted or stale run cannot establish readiness.
+
+For verbose authorized checks inspect the log ID with the installed using-aria/scripts/context.mjs check TASK CHECK QUERY. Verify the digest and exit status. Summaries can omit failures. Do not retain sensitive data.

@@ -1,0 +1,186 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestDependencies(t *testing.T) {
+	for version, ok := range map[string]bool{"v20.11.99": false, "v20.12.0": true, "v22.1.0": true, "v18.0.0": false, "not node": false} {
+		if nodeOK(version) != ok {
+			t.Errorf("node %s eligibility should be %t", version, ok)
+		}
+	}
+}
+func TestUpdate(t *testing.T) {
+	raw, _ := json.Marshal(map[string]any{"tag_name": "v3.2.0", "assets": []any{map[string]any{"name": "aria-3.2.0.zip", "digest": "sha256:" + strings.Repeat("3", 64), "browser_download_url": "https://github.com/asemiclab/A.R.I.A./releases/download/v3.2.0/aria-3.2.0.zip"}}})
+	if a, e := selectRelease(raw, "3.1.0", false); e != nil || a.Version != "3.2.0" {
+		t.Fatalf("new release %v %v", a, e)
+	}
+	if a, _ := selectRelease(raw, "3.2.0", false); a.Version != "" {
+		t.Fatal("reinstall")
+	}
+	if a, _ := selectRelease(raw, "3.10.0", false); a.Version != "" {
+		t.Fatal("downgrade")
+	}
+	for _, q := range []string{"evil.invalid", "github.com/other", "github.com/asemiclab/A.R.I.A./../../x"} {
+		if a, _ := selectRelease(bytes.ReplaceAll(raw, []byte("github.com"), []byte(q)), "3.1.0", false); a.Version != "" {
+			t.Fatal("accepted foreign update")
+		}
+	}
+	for _, bad := range []string{"sha1:", "sha256:0"} {
+		if a, _ := selectRelease(bytes.ReplaceAll(raw, []byte("sha256:"), []byte(bad)), "3.1.0", false); a.Version != "" {
+			t.Fatal("invalid digest")
+		}
+	}
+	for _, flag := range []string{"draft", "prerelease"} {
+		if a, _ := selectRelease(append([]byte("{\""+flag+"\":true,"), raw[1:]...), "3.1.0", false); a.Version != "" {
+			t.Fatal(flag)
+		}
+	}
+}
+func TestPackage(t *testing.T) {
+	p, err := unpack(embedded, hash(embedded))
+	if err != nil || p.Version != "3.1.0" {
+		t.Fatal(err)
+	}
+	if _, err = unpack(embedded, strings.Repeat("0", 64)); err == nil {
+		t.Fatal("digest not checked")
+	}
+	for _, bad := range []string{"../bad", "/root", "c:/x", "a\\b", "a/../b", "x:secret", "bin/file.", "aux.txt", "evil/./x"} {
+		if safeName(bad) {
+			t.Fatal(bad)
+		}
+	}
+	for _, bad := range []string{"README.md", "readme.md", "../outside", "surprise.exe", "assets/mark.svg"} {
+		var buf bytes.Buffer
+		w := zip.NewWriter(&buf)
+		for n, b := range p.Files {
+			f, _ := w.Create(n)
+			f.Write(b)
+		}
+		f, _ := w.Create(bad)
+		f.Write([]byte("forged"))
+		w.Close()
+		if _, err := unpack(buf.Bytes(), hash(buf.Bytes())); err == nil {
+			t.Fatal("accepted extra file", bad)
+		}
+	}
+	p.Files["README.md"] = []byte("edit")
+	if validate(p.Files) == nil {
+		t.Fatal("manifest bypass")
+	}
+}
+func TestWizard(t *testing.T) {
+	h := newWizard("127.0.0.1:12345", "correct")
+	for _, case_ := range []struct {
+		path, host, token, origin string
+		expected                  int
+	}{
+		{"/", "127.0.0.1:12345", "", "", 200}, {"/api/install", "127.0.0.1:12345", "bad", "", 403},
+		{"/api/install", "127.0.0.1:12345", "correct", "http://other", 403},
+		{"/api/install", "example.com", "correct", "", 403}, {"/api/install", "127.0.0.1:12345", "correct", "", 403}} {
+		r := httptest.NewRequest(http.MethodGet, "http://"+case_.host+case_.path, nil)
+		if case_.path != "/" {
+			r.Method = http.MethodPost
+		}
+		r.Header.Set("X-Aria-Token", case_.token)
+		r.Header.Set("Origin", case_.origin)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != case_.expected {
+			t.Fatalf("%s: %d", case_.path, w.Code)
+		}
+	}
+}
+func TestWindowsIntegration(t *testing.T) {
+	override = os.Getenv("ARIA_CODEX_BIN")
+	defer func() { override = "" }()
+	if checks, ok := preflight(); !ok {
+		t.Fatalf("dependencies: %v", checks)
+	}
+	oldData, err := os.ReadFile(os.Getenv("ARIA_SETUP_LEGACY"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := unpack(oldData, hash(oldData))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := unpack(embedded, hash(embedded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	home := filepath.Join(root, "профиль с пробелами")
+	t.Setenv("CODEX_HOME", home)
+	if err = os.MkdirAll(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	keep := filepath.Join(home, "config.toml")
+	os.WriteFile(keep, []byte("model = \"other\"\n"), 0600)
+	before := filepath.Join(home, "aria-projects", "test.json")
+	os.MkdirAll(filepath.Dir(before), 0700)
+	os.WriteFile(before, []byte("keep"), 0600)
+	for i, p := range []bundle{old, next, next, old} {
+		t.Log("operation", i, p.Version)
+		if i == 3 {
+			p, err = previous(home)
+			if err != nil || p.Version != "3.0.0" {
+				t.Fatal("no rollback", err, p.Version)
+			}
+		}
+		if err = apply(home, p); err != nil {
+			t.Fatal(err)
+		}
+		got, err := installed(home)
+		if err != nil || got.Version != p.Version || !got.Enabled {
+			t.Fatal("missing installed plugin", got, err)
+		}
+		if err = compareDir(cache(home, p.Version), p.Files); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(before)
+		c, _ := os.ReadFile(keep)
+		if string(b) != "keep" || !strings.Contains(string(c), "other") {
+			t.Fatal("user data changed")
+		}
+	}
+	info, err := probeHooks(home)
+	if err != nil || info.Hooks != 3 || info.Skills != 15 {
+		t.Fatalf("hooks %v %v", info, err)
+	}
+	t.Logf("real Codex profile: %+v", info)
+	// A rebranded build has the same semantic version. Recover the exact earlier bytes.
+	original, err := os.ReadFile(os.Getenv("ARIA_SETUP_ORIGINAL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := unpack(original, "0e9c66461285ea481a5b07177ad629d4dde535b023d5aeb67305d4e05725c297")
+	if err != nil || first.Version != next.Version || key(first) == key(next) {
+		t.Fatal("expected two distinct RC6 builds", err)
+	}
+	for _, p := range []bundle{first, next} {
+		if err = apply(home, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rollback, err := previous(home)
+	if err != nil || key(rollback) != key(first) {
+		t.Fatal("backup selection", err)
+	}
+	if err = apply(home, rollback); err != nil {
+		t.Fatal(err)
+	}
+	if err = compareDir(cache(home, first.Version), first.Files); err != nil {
+		t.Fatal(err)
+	}
+	t.Log("same-version rollback verified")
+}
