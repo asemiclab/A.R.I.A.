@@ -1,6 +1,6 @@
-# Install ARIA for Codex
+# Install A.R.I.A. for Codex
 
-[Overview](README.md) · [Русский](INSTALL.ru.md) · [Local demos](examples/) · [Stable release](https://github.com/asemiclab/ARIA/releases/tag/v3.0.0)
+[Overview](README.md) · [Русский](INSTALL.ru.md) · [Local demos](examples/) · [Stable release](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.0.0)
 
 Use Git, Node.js 20.12+ and a Codex CLI with plugin support. The demos only require Git and Node.js. The supported workflow here is Codex App and CLI. The package also includes a Claude Code manifest. Live compatibility with other clients was outside this release check.
 
@@ -9,7 +9,7 @@ Use Git, Node.js 20.12+ and a Codex CLI with plugin support. The demos only requ
 Use the profile that Codex App opens. The tag pins the plugin to the tested release.
 
 ```sh
-codex plugin marketplace add https://github.com/asemiclab/ARIA.git --ref v3.0.0
+codex plugin marketplace add https://github.com/asemiclab/A.R.I.A..git --ref v3.0.0
 codex plugin add aria@aria-dev
 codex plugin list
 ```
@@ -68,7 +68,7 @@ Use `node "$plugin/skills/verification-before-completion/scripts/acceptance.mjs"
 
 ## ZIP install
 
-Download [aria-3.0.0.zip](https://github.com/asemiclab/ARIA/releases/download/v3.0.0/aria-3.0.0.zip) and its [SHA-256 file](https://github.com/asemiclab/ARIA/releases/download/v3.0.0/aria-3.0.0.zip.sha256). GitHub’s automatic source archives have a different layout. This PowerShell example uses a separate trial profile and an unused destination.
+Download [aria-3.0.0.zip](https://github.com/asemiclab/A.R.I.A./releases/download/v3.0.0/aria-3.0.0.zip) and its [SHA-256 file](https://github.com/asemiclab/A.R.I.A./releases/download/v3.0.0/aria-3.0.0.zip.sha256). GitHub’s automatic source archives have a different layout. This PowerShell example uses a separate trial profile and an unused destination.
 
 ```powershell
 $expected = '085fcb9d3a4d6f88e2e81659e66fdfec80908afc9574bc2373f4a63fa978bf6d'
@@ -86,7 +86,7 @@ Keep the extracted directory in place. The trial profile may need a separate sig
 
 ## Upgrade and rollback
 
-Save the current source URL and revision, `config.toml` and `aria-projects` bindings first. If `aria-dev` points to an earlier ARIA release, run `codex plugin marketplace remove aria-dev` and repeat the pinned installation with the intended tag. Check the version and hook trust in a fresh chat. To roll back, repeat with the saved source and revision. Project journals stay in the working repository.
+Save the current source URL and revision, `config.toml` and `aria-projects` bindings first. If `aria-dev` points to an earlier A.R.I.A. release, run `codex plugin marketplace remove aria-dev` and repeat the pinned installation with the intended tag. Check the version and hook trust in a fresh chat. To roll back, repeat with the saved source and revision. Project journals stay in the working repository.
 
 ## The 15 skills
 
