@@ -1,4 +1,4 @@
-# Try ARIA locally
+# Try A.R.I.A. locally
 
 Run these commands from the root of a clone of the main branch. You need Git and Node.js 20.12+.
 
@@ -14,4 +14,4 @@ node examples/compare.mjs
 
 The first two demos use disposable Git repositories and remove them when finished. No Codex account, package installation or server is needed.
 
-[Back to ARIA](../README.md)
+[Back to A.R.I.A.](../README.md)
