@@ -4,7 +4,7 @@
 
 # ARIA 3.1.0 across 250 Codex runs
 
-**All five configurations solved 50 of 50 tasks each.** Compared with ARIA 3.0.0, the new version used 10,601 fewer input tokens (−0.52%). Uncached input rose from 274,910 to 289,141 (+5.18%). These results establish no general cost, accuracy or speed advantage.
+**All five configurations solved 50 of 50 tasks each.** Uncached input rose from 274,910 to 289,141 (+5.18%). These results establish no general cost, accuracy or speed advantage.
 
 ![Input and time across 50 tasks per configuration](media/benchmark-en.png)
 

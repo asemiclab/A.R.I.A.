@@ -6,36 +6,43 @@
 
 **[Download A.R.I.A. 3.2.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.2.0)** · [Install](INSTALL.md) · [Agent orchestration](skills/orchestrating-agents/SKILL.md)
 
-**Run a team of Codex agents from one chat.** Ask Codex to suggest a team for your project. Approve the roles, then decide which tasks to delegate. A.R.I.A. checks dependencies, reserves shared resources and tracks independent reviews in a single report.
+**Give Codex one goal and coordinate the team from one chat.** A.R.I.A. helps you choose the right roles, assign independent work in parallel and check how the changes work together. One report shows what passed review, what's waiting and where you need to make a decision.
 
-> Suggest a team for this project. Show me what can run in parallel and what needs my decision.
+## What's new in A.R.I.A. 3.2.0
 
-### How we planned work on AgroVisor
+| Capability | What you gain |
+|---|---|
+| **Project teams** | Start with a suggested team drawn from 11 roles. You choose the specialties and decide who can edit code and who reviews it. |
+| **Parallel work** | Agents can work on independent tasks at the same time. If both need to edit the same file, the second assignment waits. |
+| **Dependency tracking** | See what can start now and why other work is waiting. The manager recalculates the queue as prerequisites pass review and are accepted. |
+| **Independent review** | A reviewer checks the combined changes. If the code changes later, A.R.I.A. flags stale checks so you know what to run again. |
+| **Session recovery** | Open a fresh chat, pick up earlier decisions and resume unfinished tasks from the last verified checkpoint. |
+| **Private team profiles** | Save a team once and reuse it across projects. Each project keeps its own version of the team. |
 
-Our agricultural monitoring project had **72 tasks**. The imagery team needed field boundaries, but the web team could start scaffolding the portal straight away. A.R.I.A. read the task register and identified **3 tasks with no prerequisites**. Simulating acceptance of the first unlocked two more, bringing the queue to **4 eligible tasks**. The register stayed untouched.
+## How a team handles a feature
 
-In a separate test repository, two Codex agents worked in parallel. A third received its task only after both results passed review and were accepted. **All three tasks were accepted.**
+Suppose you're adding report exports. One agent builds the data export while another adds the download controls. Once they agree on the file format and work in separate files, both can proceed in parallel. A reviewer then checks the entire flow from clicking the button to opening the downloaded file.
 
-Choose from 11 roles. Save your team privately or keep it in one project. Attaching a profile does not start work. Parallel assignments require a Codex client with subagent support. [Team commands in Russian](skills/orchestrating-agents/commands.md)
+That last check can catch a mismatch that slips through separate tests. For example, the server might return amounts in cents while the interface displays them as dollars.
 
-### Project memory and verification
+## Try it in your project
 
+Open a trusted Git project with at least one commit and start a new Codex chat.
 
-**Find the failure in a long build log. Pick up where you left off in a fresh chat.** A.R.I.A. keeps decisions, checks and logs in your Git project. Codex gets a summary and can retrieve the exact lines it needs. When a file changes, the plugin flags stale evidence.
+> Suggest a team for this project. Show me who owns each part, which tasks can run in parallel and what needs my approval.
 
-[Install 3.2.0](INSTALL.md) · Windows x64 · macOS 13+ Intel and Apple Silicon · Plugin ZIP
+When you're happy with the proposal, ask Codex to **attach this team**. Give a separate instruction to start work. In another project, ask **“Show my profiles”** to reuse a team. Profiles stay local. Parallel work requires a Codex client with subagent support.
 
-Installation tested on Windows. The Mac app passed structural checks. Installers are unsigned. Checksums are in SHA256SUMS.txt.
+## How A.R.I.A. saves tokens on long logs
 
-## Token measurements from 3.1.0
+The full log stays in your project. The agent gets a summary first and can request the exact lines it needs. That leaves more room in the conversation for code, requirements and team decisions.
 
-| Workload | Before → after | Saved |
-|---|---:|---:|
-| Text of 40 synthetic command outputs → Stable summaries, o200k_base | 2,189,295 → 11,006 | **99.50%** |
-| Total Codex input on five log tasks, 3.0.0 full log → 3.1.0 search | 200,455 → 144,044 | **28.14%** |
-| Total Codex input across 50 mixed tasks per version, 3.0.0 → 3.1.0 | 2,022,494 → 2,011,893 | **0.52%** |
+| What we measured in 3.1.0 | Result |
+|---|---|
+| Total Codex input on five log tasks using indexed search compared with sending full logs in 3.0.0 | **28.14% fewer input tokens** · 200,455 → 144,044 |
+| Text volume when replacing 40 synthetic command outputs with summaries | **99.50% fewer tokens in the output text** · all 120 explicitly marked error lines retained |
 
-[Stable measurements](benchmarks/rc6/tokens-stable.json) · All 120 explicitly marked error lines survived. One short log grew in the summary. Uncached input rose 5.18% in the mixed study. Cost depends on caching and pricing. [See the calculations, trade-offs and reproduction steps](TOKENS.md).
+These measurements cover log handling. Results on mixed tasks varied with workload and caching. The percentages measure different things and cannot be added or used to predict the cost of running an agent team. [Method and examples](TOKENS.md) · [Results from 250 runs](BENCHMARK.md)
 
 ## Find one failure in 1.5 MB
 
@@ -50,6 +57,10 @@ node examples/context.mjs
 The demo creates a temporary repository. It finds a single error among 500,000 successful lines and confirms that the saved copy has the expected hash. It then changes the original file and verifies that the old result becomes stale. [Read the example](examples/context.mjs)
 
 ## Try the plugin
+
+[Download 3.2.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.2.0) · Windows x64 · macOS 13+ Universal · ZIP
+
+Installation, upgrade and rollback were tested on Windows. The Mac build passed structural checks only. Installers are unsigned. Verify your download against SHA256SUMS.txt.
 
 Open the installer for your platform. Extract the archive first if needed. The local browser wizard checks Codex CLI, Git and Node.js 20.12+, then offers to enable the plugin. Restart Codex, review the three commands in Hooks and approve them if trusted. Start a fresh chat. Reopen setup to check for updates or roll back.
 
@@ -73,12 +84,6 @@ Inspect the [three hook commands](skills/using-aria/scripts/codex-hooks.json) be
 | “Save the verified inventory checkpoint. Next, check the export.” | The checkpoint names the files and confirmation. A new chat can recheck them. |
 | “Find order-42 in build.txt without saving a copy.” | A literal lookup returns the matching line. Use the retained log for follow-up queries only when appropriate. |
 | “Check whether the current changes are ready for review.” | A failed, missing or stale check blocks acceptance. Independent review can identify missing coverage. |
-
-## What the tests show
-
-[Across 250 runs](BENCHMARK.md), all five configurations solved 50/50 tasks. Compared with 3.0.0, ARIA 3.1.0 used 0.52% fewer input tokens and 5.18% more uncached input tokens. Median time fell from 11.58 to 10.47 seconds. The new version finished faster in 24 of 50 matched pairs. The data establish no consistent speed or accuracy gain.
-
-![Comparison of input tokens and median elapsed time. Exact numbers in the benchmark report.](media/benchmark-en.png)
 
 ## What happens after a change
 

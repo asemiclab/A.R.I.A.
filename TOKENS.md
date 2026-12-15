@@ -12,8 +12,7 @@ A failed build often leaves a developer looking for three things in thousands of
 |---|---:|---:|---:|
 | Text of 40 command outputs, o200k_base tokens, RC6 | 2,189,295 | 10,997 | **−99.50%** |
 | Total Codex input on five fixed log searches, vs 3.0.0 | 200,455 | 144,044 | **−28.14%** |
-| Total Codex input on 50 mixed tasks, vs 3.0.0 | 2,022,494 | 2,011,893 | **−0.52%** |
-| Uncached portion of that same input | 274,910 | 289,141 | **+5.18%** |
+| Uncached input on 50 mixed tasks, vs 3.0.0 | 274,910 | 289,141 | **+5.18%** |
 
 The first row counts strings before they reach a model. The other rows use Codex usage events from earlier 3.1.0 experiments. These percentages have different denominators. They cannot be combined or applied to a subscription bill.
 
@@ -52,7 +51,7 @@ Compared with 3.0.0 the difference was **56,411 fewer input tokens**. Model outp
 
 ## 3. How does that compare with a broader workload?
 
-The main study ran 250 Codex CLI 0.175.0 sessions using GPT-6.2-Sol, low. Five configurations each received 50 tasks across ten scenarios with five variants. All five scored 50/50. The model chose its own queries. Total input fell by 10,601 tokens versus 3.0.0. Module inventory fell from 325,152 to 300,962. Log tasks with model-selected searches rose from 191,252 to 203,634.
+The main study ran 250 Codex CLI 0.175.0 sessions using GPT-6.2-Sol, low. Five configurations each received 50 tasks across ten scenarios with five variants. All five scored 50/50. The model chose its own queries. Module inventory fell from 325,152 to 300,962. Log tasks with model-selected searches rose from 191,252 to 203,634.
 
 Cached input already counts toward the input total. Uncached input was `2,022,494 − 1,747,584 = 274,910` for 3.0.0 and `2,011,893 − 1,722,752 = 289,141` for 3.1.0. Model output rose from 4,731 to 4,759. **These results do not establish lower cost.** Pricing depends on each model’s cached, uncached and output rates.
 
