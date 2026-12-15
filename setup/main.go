@@ -24,9 +24,9 @@ var page []byte
 //go:embed mark.svg
 var logo []byte
 
-const digest = "ac1c1323e1bd0548d0d8261e514fae9c6e1578ca9b747222bfbdd1cf08929278"
+const digest = "aedba413f0956314590bac825fe2fb74da4e46fc0f07921fe9b75dee2fd1c22f"
 
-// RC6 and Stable share a plugin version. Only a different build needs promotion.
+// A candidate and release can share a plugin version. Only a different build needs promotion.
 func needsStable(home, current string, stable bundle) bool {
 	return current == stable.Version && compareDir(cache(home, current), stable.Files) != nil
 }

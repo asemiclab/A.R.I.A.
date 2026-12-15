@@ -41,3 +41,14 @@ skills/writing-plans/SKILL.md
 skills/writing-skills/SKILL.md
 skills/using-aria/scripts/capture.mjs
 skills/using-aria/scripts/context.mjs
+skills/orchestrating-agents/SKILL.md
+skills/orchestrating-agents/commands.md
+skills/orchestrating-agents/contracts.schema.json
+skills/orchestrating-agents/scripts/engine.mjs
+skills/orchestrating-agents/scripts/observe.mjs
+skills/orchestrating-agents/scripts/orchestrator.mjs
+skills/orchestrating-agents/scripts/planner.mjs
+skills/orchestrating-agents/scripts/registry.mjs
+skills/orchestrating-agents/scripts/store.mjs
+skills/orchestrating-agents/scripts/profiles.mjs
+skills/orchestrating-agents/scripts/team.mjs

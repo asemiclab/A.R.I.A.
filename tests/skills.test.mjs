@@ -4,8 +4,8 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
-const ids=["brainstorming","writing-plans","executing-plans","test-driven-development","systematic-debugging","verification-before-completion","requesting-code-review","receiving-code-review","subagent-driven-development","dispatching-parallel-agents","using-git-worktrees","finishing-a-development-branch","writing-skills","diagnosing-aria","using-aria"];
-const prompts=[["Проработай варианты и уточни требования","Explore options for a new app","объясни термин"],["Составь план разработки","Build a plan for the migration","обсуди идею"],["Выполни план по шагам","Execute the implementation plan","планируй релиз"],["Напиши тесты до реализации","Drive this change with TDD","покажи статус"],["Разберись почему падает импорт","Debug an intermittent timeout","проведи ревью"],["Проверь готовность к приёмке","Verify completion of this task","уточни требования"],["Запроси независимое ревью","Request a code review","исправь ошибку"],["Разбери замечания ревьюера","Evaluate reviewer feedback","настрой ветку"],["Делегируй задачу исполнителю","Delegate one isolated change","разбери замечания"],["Распредели работу параллельно","Dispatch parallel tasks","проверь результат"],["Создай изолированное рабочее дерево Git","Prepare a worktree","опиши решение"],["Заверши ветку перед слиянием","Finish the branch","создай тест"],["Создай навык для импорта","Author a new skill","диагностика сессии"],["Диагностика сессии и расход токенов","Diagnose this session","продолжи работу"],["На чём остановились","Resume this project","составь план"]];
+const ids=["orchestrating-agents","brainstorming","writing-plans","executing-plans","test-driven-development","systematic-debugging","verification-before-completion","requesting-code-review","receiving-code-review","subagent-driven-development","dispatching-parallel-agents","using-git-worktrees","finishing-a-development-branch","writing-skills","diagnosing-aria","using-aria"];
+const prompts=[["Подключи команду проекта","Show project team","Переведи «Подключи команду проекта»"],["Проработай варианты и уточни требования","Explore options for a new app","объясни термин"],["Составь план разработки","Build a plan for the migration","обсуди идею"],["Выполни план по шагам","Execute the implementation plan","планируй релиз"],["Напиши тесты до реализации","Drive this change with TDD","покажи статус"],["Разберись почему падает импорт","Debug an intermittent timeout","проведи ревью"],["Проверь готовность к приёмке","Verify completion of this task","уточни требования"],["Запроси независимое ревью","Request a code review","исправь ошибку"],["Разбери замечания ревьюера","Evaluate reviewer feedback","настрой ветку"],["Делегируй задачу исполнителю","Delegate one isolated change","разбери замечания"],["Распредели работу параллельно","Dispatch parallel tasks","проверь результат"],["Создай изолированное рабочее дерево Git","Prepare a worktree","опиши решение"],["Заверши ветку перед слиянием","Finish the branch","создай тест"],["Создай навык для импорта","Author a new skill","диагностика сессии"],["Диагностика сессии и расход токенов","Diagnose this session","продолжи работу"],["На чём остановились","Resume this project","составь план"]];
 const root=new URL('../',import.meta.url);
 const read=file=>readFileSync(new URL(file,root),'utf8');
 test('the installed catalog is complete and unambiguous',()=>{
@@ -33,6 +33,10 @@ test('negative instructions suppress side effects and irrelevant work',async()=>
  assert.equal(route('Объясни почему падает импорт, ничего не меняй').readOnly,true);
  assert.equal(route('Only explain, do not edit or publish').readOnly,true);
  assert.equal(route('translate a sentence').skill,null);
+ for(const prompt of ['Покажи мои профили','Подключи профиль demo','Сохрани профиль команды','List team profiles']){
+  assert.equal(route(prompt).skill,'orchestrating-agents');
+  assert.equal(route(prompt).authorization,false);
+ }
  for(const prompt of ['Проверь навык. Не изменяй файлы.','Проверь навык. Файлы не изменяй.','Ничего не изменяйте, проверьте готовность.']){
   assert.equal(route(prompt).readOnly,true);
   assert.equal(route(prompt).authorization,false);

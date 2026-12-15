@@ -58,7 +58,7 @@ test('read real 2.4.0 decision and unfinished task without rewriting old history
  execFileSync('git',['init','-q'],{cwd});
  const memory=(dir,action,arg)=>spawnSync(process.execPath,[join(dir,scripts,'memory.mjs'),action,...(typeof arg==='string'?[arg]:[])],{cwd,input:typeof arg==='object'?JSON.stringify(arg):undefined,encoding:'utf8'});
  assert.match(memory(legacy,'--help').stdout,/2\.4\.0/);
- assert.match(memory(root,'--help').stdout,/3\.1\.0/);
+ assert.match(memory(root,'--help').stdout,/3\.2\.0/);
  writeFileSync(join(cwd,'price'),'12');
  assert.equal(memory(legacy,'approve',{id:'D1',topic:'bill',key:'unit',value:'RUB',reason:'local',approval:'owner test'}).status,0);
  assert.equal(memory(legacy,'checkpoint',{id:'T1',topic:'bill',expectedRevision:0,files:['price'],stage:'price stored',confirmation:'fixture checked',next:'invoice'}).status,0);

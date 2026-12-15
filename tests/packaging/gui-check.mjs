@@ -90,7 +90,7 @@ export function verifyGui(proof,expectedHash,current,home){
  // Accept exactly the issued challenge or its paired Desktop spelling.
  // The later hook replay must receive the spelling actually submitted.
  const prompt=items.find(r=>r.payload.role==='user'&&submittedQuestion(start.id,r.payload.content?.[0]?.text));
- const context=items.find(r=>r.payload.role==='developer'&&r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.1.0 / automatic memory.mjs context.'));
+ const context=items.find(r=>r.payload.role==='developer'&&r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.2.0 / automatic memory.mjs context.'));
  const reply=items.find(r=>r.payload.role==='assistant');
  assert.ok(prompt&&context&&reply&&items.indexOf(prompt)<items.indexOf(context)&&items.indexOf(context)<items.indexOf(reply));
  for(const {payload} of [prompt,context,reply]){
@@ -128,12 +128,12 @@ async function listHooks(binary,cwd){
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const [action,project,file,path,openingHash]=process.argv.slice(2);
  const home=realpathSync(process.env.CODEX_HOME);
- const plugin=join(home,'plugins','cache','aria-dev','aria','3.1.0');
+ const plugin=join(home,'plugins','cache','aria-dev','aria','3.2.0');
  const tmp=mkdtempSync(join(tmpdir(),'aria-ordinary-'));
  try{
   const build=join(tmp,'build');
   execFileSync('pwsh',['-NoProfile','-NonInteractive','-File','tests/packaging/check.ps1','-Destination',build]);
-  const zip=sha(readFileSync(join(build,'aria-3.1.0.zip')));
+  const zip=sha(readFileSync(join(build,'aria-3.2.0.zip')));
   const hooks=await listHooks(realpathSync(process.env.ARIA_CODEX_BIN),realpathSync(project));
   const snapshot=guiSnapshot(join(build,'payload'),plugin,zip,hooks);
   if(action==='open'){

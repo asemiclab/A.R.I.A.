@@ -20,7 +20,7 @@ async function install(payload,base){
  const options={cwd,env:isolated,timeout:60000,windowsHide:true};
  execFileSync(binary,['plugin','marketplace','add',payload],options);
  execFileSync(binary,['plugin','add','aria@aria-dev'],options);
- const installed=join(home,'plugins','cache','aria-dev','aria','3.1.0');
+ const installed=join(home,'plugins','cache','aria-dev','aria','3.2.0');
  verifyInstallation(payload,installed,base);
  const child=spawn(binary,['app-server'],{...options,stdio:['pipe','pipe','inherit']});
  const done=once(child,'close');
@@ -61,20 +61,20 @@ async function install(payload,base){
   assert.equal(verified.size,2);
  }finally{child.stdin.end();child.kill();await done}
  verifyInstallation(payload,installed);
- console.log('Verified Codex installation, 15 skills and 3 registered hooks in a fresh profile');
+ console.log('Verified Codex installation, 16 skills and 3 registered hooks in a fresh profile');
 }
-const tmp=mkdtempSync(join(tmpdir(),'aria-310-gate-'));
+const tmp=mkdtempSync(join(tmpdir(),'aria-320-gate-'));
 try{
  const dest=join(tmp,'build'),cwd=join(dest,'payload');
  execFileSync('pwsh',['-NoProfile','-NonInteractive','-File','tests/packaging/check.ps1','-Destination',dest],{env,stdio:'inherit'});
- const digest=createHash('sha256').update(readFileSync(join(dest,'aria-3.1.0.zip'))).digest('hex');
+ const digest=createHash('sha256').update(readFileSync(join(dest,'aria-3.2.0.zip'))).digest('hex');
  await install(cwd,tmp);
  const actions=['rebuild-and-verify','codex-install-and-list','sha256-'+digest,'exact-clean-cache','rejected-extra-file-and-modified-manifest'];
  for(const p of ['.codex-plugin/plugin.json','.claude-plugin/plugin.json','package.json']){
-   assert.equal(JSON.parse(readFileSync(join(cwd,p))).version,'3.1.0');
+   assert.equal(JSON.parse(readFileSync(join(cwd,p))).version,'3.2.0');
  }
  const tests=readdirSync('tests',{recursive:true}).filter(p=>p.endsWith('.test.mjs')).sort();
- assert.equal(tests.length,12);
+ assert.equal(tests.length,13);
  // Only inject the test harness. Every relative runtime import now resolves inside the ZIP.
  for(const p of tests)cpSync(join('tests',p),join(cwd,'tests',p),{force:false,errorOnExist:true});
  const result=spawnSync(process.execPath,['--test','--test-concurrency=3','--test-reporter=tap',...tests.map(p=>join('tests',p))],
@@ -84,8 +84,8 @@ try{
  assert.equal(result.status,0);
  const value=key=>Number(result.stdout.match(new RegExp('^# '+key+' (\\d+)\\r?$','m'))?.[1]);
  for(const key of ['fail','cancelled','skipped','todo'])assert.equal(value(key),0,key);
- assert.equal(value('tests'),127);
- assert.equal(value('pass'),127);
+ assert.equal(value('tests'),158);
+ assert.equal(value('pass'),158);
  actions.push('test-extracted-zip');
  if(process.env.ARIA_PROJECT_REPORT_PATH)writeFileSync(process.env.ARIA_PROJECT_REPORT_PATH,JSON.stringify({
   schema_version:1,verification_id:process.env.ARIA_PROJECT_VERIFICATION_ID,candidate_digest:process.env.ARIA_PROJECT_CANDIDATE_DIGEST,

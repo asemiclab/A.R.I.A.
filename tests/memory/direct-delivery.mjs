@@ -5,7 +5,7 @@ import {readFileSync,realpathSync,lstatSync} from 'node:fs';
 import {join,relative,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-import {withinChallenge,checkReply,verifyInputs} from './delegation-evidence.mjs';
+import {withinChallenge,checkReply,verifyInputs,sessionRows} from './delegation-evidence.mjs';
 
 const labels=['Сверка партии','Остатки перед отправкой','Согласованный формат'];
 const folders=['delivery','inventory','report'];
@@ -28,7 +28,9 @@ export function boundScope(home,base,env){
  }).filter(p=>new RegExp('^\\.acceptance-work/'+name+'-[a-f0-9]+$').test(p)),'Need one bound fixture per scenario'));
  const challenge=relative(base,realpathSync(join(env.ARIA_LIVE_EXCHANGE))).split(sep).join('/')+'/challenge.txt';
  assert.match(challenge,/^\.acceptance-work\/(?:[a-zA-Z0-9_-]+\/)+challenge\.txt$/);
- return {id:env.CODEX_THREAD_ID,turn:env.ARIA_OPERATOR_TURN,approval:env.ARIA_APPROVAL_ID,
+ // Only a ledger-bound replay can be examined from another reviewer session.
+ const id=env.ARIA_DELIVERY_RUN ? sessionRows(home,env.ARIA_OPERATOR_LOG)[0].payload.id : env.CODEX_THREAD_ID;
+ return {id,turn:env.ARIA_OPERATOR_TURN,approval:env.ARIA_APPROVAL_ID,
   projectId:data.projectId,roots,challenge,cwd:pathToFileURL(base).href};
 }
 
@@ -182,8 +184,22 @@ export function verifyEnvelope({calls,childId,origin,event,receipt}){
 // caller must repeat the complete gate, including new live recorder events.
 export function captureWindow({rows,calls,scope,children,original,bytes,zip,env}){
  assert.equal(original.code,1);
- assert.ok(original.output.includes('Require one exact literal tool batch before hook execution')&&
-           original.output.includes('observe-pretool.mjs'),'Not a recorder-format interruption');
+ const format=original.output.includes('Require one exact literal tool batch before hook execution')&&
+           original.output.includes('observe-pretool.mjs');
+ const stream=original.output.includes('AssertionError [ERR_ASSERTION]: Tool on response stream')&&
+   original.output.includes('at checkFirstTurn (')&&original.output.includes('at appEvidence (');
+ // A startup probe can outlast the original 90 s child-process deadline
+ // after Desktop has already delivered the batch. Preserve only the pinned
+ // chat window. A fresh live session and all other probes must still pass.
+ const startup=original.output.includes('AssertionError [ERR_ASSERTION]: Missing Codex event or answer: sessionStart')&&
+   original.output.includes('at desktop (')&&original.output.includes('tests/release-desktop.mjs:')&&
+   Date.parse(original.finished)-scope.start>=90000;
+ assert.ok(format||stream||startup,'Not a supported verifier interruption');
+ if(stream)for(const child of children){
+   const end=child.findIndex(r=>r.type==='response_item'&&r.payload.role==='assistant');
+   assert.ok(end>0&&child.slice(0,end).some(r=>r.type==='response_item'&&effortSetting(r.payload)),
+     'Missing Desktop reasoning setting');
+ }
  const end=Date.parse(original.finished);
  const pin=verifyDirect(rows,calls,{...scope,end});
  const ack=only(rows.filter(r=>r.type==='response_item'&&r.payload.type==='custom_tool_call_output'&&
@@ -218,6 +234,14 @@ export function captureWindow({rows,calls,scope,children,original,bytes,zip,env}
  return stamp;
 }
 
+// A Desktop configuration notification is data, never a tool. Reject any
+// additional fields, free text, unrecognized settings or embedded commands.
+function effortSetting(p){
+ return p.type==='configuration_update'&&Object.keys(p).length===2&&
+   p.reasoning&&Object.keys(p.reasoning).length===1&&
+   ['minimal','low','medium','high','xhigh'].includes(p.reasoning.effort);
+}
+
 // Read both native Desktop events and model responses before the first
 // answer. A tool may be visible on only one of these two streams.
 export function checkFirstTurn(rows,child,pin){
@@ -235,6 +259,7 @@ export function checkFirstTurn(rows,child,pin){
  for(const r of earlier){
   const p=r.payload;
   if(r.type==='response_item'){
+   if(effortSetting(p))continue;
    if(p.type==='additional_tools'&&p.role==='developer')continue; // Available tools, before any call.
    assert.ok(p.type==='message'||p.type==='reasoning'||r===receipt,'Tool on response stream');
    continue;
@@ -271,7 +296,7 @@ export function checkFirstTurn(rows,child,pin){
  const items=rows.slice(0,first+1).filter(r=>r.type==='response_item');
  const request=receipt??items.findLast(r=>r.payload.role==='user');
  const source=receipt??items.find(r=>r.payload.role==='developer'&&
-  r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.1.0 / automatic memory.mjs context.'));
+  r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.2.0 / automatic memory.mjs context.'));
  verifyInputs(items,request,source,rows[first],owner,pin);
  // Timestamps can tie. The actual input and matching native receipt
  // must precede every answer, even when both streams use the same tick.
@@ -308,6 +333,13 @@ export function checkFirstTurnControls(rows,child,pin){
  assert.equal(native.length,2);
  const request=rows.slice(0,at).findLast(r=>r.type==='response_item'&&
    (child?r.payload.type==='function_call_output':r.payload.role==='user'));
+ const setting={type:'configuration_update',reasoning:{effort:'high'}};
+ const withRow=p=>[...rows.slice(0,at),{type:'response_item',payload:p},...rows.slice(at)];
+ checkFirstTurn(withRow(setting),child,pin);
+ for(const p of [{...setting,command:'probe'},{...setting,reasoning:{effort:'high',text:'probe'}},
+   {...setting,reasoning:{effort:'unknown'}},{...setting,type:'function_call'}]){
+   assert.throws(()=>checkFirstTurn(withRow(p),child,pin),/Tool on response stream/);
+ }
  const swapped=rows.filter(r=>r!==native[0]);
  swapped.splice(swapped.indexOf(request),0,{...native[0],timestamp:request.timestamp});
  assert.throws(()=>checkFirstTurn(swapped,child,pin),/Desktop order/);
@@ -316,7 +348,7 @@ export function checkFirstTurnControls(rows,child,pin){
  assert.throws(()=>checkFirstTurn(rows.map(r=>r===request?foreign:r),child,pin),/Foreign model input turn/);
  if(!child){
    const context=rows.slice(0,at).find(r=>r.type==='response_item'&&r.payload.role==='developer'&&
-     r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.1.0 / automatic memory.mjs context.'));
+     r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.2.0 / automatic memory.mjs context.'));
    const shifted=rows.filter(r=>r!==context);
    shifted.splice(shifted.indexOf(native[1])+1,0,{...context,timestamp:native[1].timestamp});
    assert.throws(()=>checkFirstTurn(shifted,false,pin),/Desktop order/,'Accepted native reply before memory');
@@ -351,7 +383,7 @@ export function checkFirstTurnControls(rows,child,pin){
  injected.splice(at,0,extraStatus);
  assert.throws(()=>checkFirstTurn(injected,child,pin),/Unexpected Desktop preamble/,'Accepted status-only instruction');
  const dev=rows.slice(0,at).find(r=>r.type==='response_item'&&r.payload.role==='developer'&&
-   r.payload.type==='message'&&!r.payload.content[0].text.startsWith('A.R.I.A 3.1.0 / automatic memory.mjs context.'));
+   r.payload.type==='message'&&!r.payload.content[0].text.startsWith('A.R.I.A 3.2.0 / automatic memory.mjs context.'));
  if(dev){
    const edited=structuredClone(dev);
    edited.payload.content[0].text+='\n'+status.text;

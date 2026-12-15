@@ -48,7 +48,7 @@ func TestUpdate(t *testing.T) {
 }
 func TestPackage(t *testing.T) {
 	p, err := unpack(embedded, hash(embedded))
-	if err != nil || p.Version != "3.1.0" {
+	if err != nil || p.Version != "3.2.0" {
 		t.Fatal(err)
 	}
 	if _, err = unpack(embedded, strings.Repeat("0", 64)); err == nil {
@@ -147,6 +147,22 @@ func TestWindowsIntegration(t *testing.T) {
 		if err = compareDir(cache(home, p.Version), p.Files); err != nil {
 			t.Fatal(err)
 		}
+		library := filepath.Join(home, "a.r.i.a._skills")
+		entry := filepath.Join(library, "saved", "1.0.0.json")
+		if i == 0 {
+			if entries, err := os.ReadDir(library); err != nil || len(entries) != 0 {
+				t.Fatal("expected empty private library on first install", err)
+			}
+			if err := os.Mkdir(filepath.Dir(entry), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(entry, []byte("user-owned"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if content, err := os.ReadFile(entry); err != nil || string(content) != "user-owned" {
+			t.Fatal("profile lost during upgrade or rollback", err)
+		}
 		b, _ := os.ReadFile(before)
 		c, _ := os.ReadFile(keep)
 		if string(b) != "keep" || !strings.Contains(string(c), "other") {
@@ -159,19 +175,27 @@ func TestWindowsIntegration(t *testing.T) {
 	}
 	t.Logf("real Codex profile: %+v", info)
 	// A rebranded build has the same semantic version. Recover the exact earlier bytes.
-	original, err := os.ReadFile(os.Getenv("ARIA_SETUP_ORIGINAL"))
+	original, err := os.ReadFile(os.Getenv("ARIA_SETUP_RC6"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	first, err := unpack(original, "ca638d084db3219694fda725ad4f81c9abdc34aeac9ee3de84e498af7626e9ce")
-	if err != nil || first.Version != next.Version || key(first) == key(next) {
+	if err != nil {
+		t.Fatal(err)
+	}
+	stableBytes, err := os.ReadFile(os.Getenv("ARIA_SETUP_ORIGINAL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stable, err := unpack(stableBytes, "ac1c1323e1bd0548d0d8261e514fae9c6e1578ca9b747222bfbdd1cf08929278")
+	if err != nil || first.Version != stable.Version || key(first) == key(stable) {
 		t.Fatal("expected distinct candidate and stable builds", err)
 	}
-	for _, p := range []bundle{first, next} {
+	for _, p := range []bundle{first, stable} {
 		if err = apply(home, p); err != nil {
 			t.Fatal(err)
 		}
-		if needsStable(home, p.Version, next) != (key(p) == key(first)) {
+		if needsStable(home, p.Version, stable) != (key(p) == key(first)) {
 			t.Fatal("stable upgrade offered to the wrong build")
 		}
 	}
@@ -186,4 +210,27 @@ func TestWindowsIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Log("same-version rollback verified")
+	for _, p := range []bundle{stable, next} {
+		if err = apply(home, p); err != nil {
+			t.Fatal(err)
+		}
+		if err = compareDir(cache(home, p.Version), p.Files); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info, err = probeHooks(home)
+	if err != nil || info.Hooks != 3 || info.Skills != 16 {
+		t.Fatal("3.2.0 inventory", info, err)
+	}
+	rollback, err = previous(home)
+	if err != nil || key(rollback) != key(stable) {
+		t.Fatal("3.1.0 rollback unavailable", err)
+	}
+	if err = apply(home, rollback); err != nil {
+		t.Fatal(err)
+	}
+	if err = compareDir(cache(home, stable.Version), stable.Files); err != nil {
+		t.Fatal(err)
+	}
+	t.Log("3.1.0 Stable to 3.2.0 and back verified")
 }

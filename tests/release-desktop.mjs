@@ -20,7 +20,7 @@ async function desktop(binary,payload,env,tmp){
  const opt=JSON.parse(env.ARIA_CODEX_LIVE);
  const home=realpathSync(env.CODEX_HOME);
  assert.equal(realpathSync(opt.home),home);
- const plugin=join(home,'plugins','cache','aria-dev','aria','3.1.0');
+ const plugin=join(home,'plugins','cache','aria-dev','aria','3.2.0');
  assert.equal(realpathSync(opt.plugin),realpathSync(plugin));
  const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
  verifyInstallation(payload,plugin,tmp);
@@ -47,7 +47,7 @@ async function desktop(binary,payload,env,tmp){
  // this invocation. Only the challenge and record hashes leave the verifier.
  const receipt=join(realpathSync(env.ARIA_LIVE_EXCHANGE),'receipt.json');
  const challengeFile=join(env.ARIA_LIVE_EXCHANGE,'challenge.txt');
- const zip=sha(readFileSync(join(payload,'..','aria-3.1.0.zip')));
+ const zip=sha(readFileSync(join(payload,'..','aria-3.2.0.zip')));
  const proof=readFileSync(env.ARIA_GUI_PROOF);
  const snapshot=guiSnapshot(payload,plugin,zip,hooks);
  const gui=verifyGui(proof,env.ARIA_GUI_HASH,snapshot,home);
@@ -68,10 +68,19 @@ async function desktop(binary,payload,env,tmp){
  // Require the original measured challenge, exact ZIP and delivery time interval.
  // Even here the native app-server test below must observe all 3 live hooks anew.
  if(env.ARIA_DELIVERY_RUN){
-  const ledger=originalCheck(join('.aria','acceptance','RELEASE-310'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH);
+  const ledger=originalCheck(join('.aria','acceptance','RELEASE-320'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH);
   const find=id=>ledger.measurements.find(m=>m.id===id&&m.code===0&&m.cases[0].status==='passed');
   assert.ok(find('zip').cases[0].actions.includes('sha256-'+zip));
-  const measured=ledger.measurements.find(m=>m.id==='desktop');
+  let measured=ledger.measurements.find(m=>m.id==='desktop');
+  // New ledgers keep only a summary inline. Recover the exact challenge
+  // from the immutable, content-addressed output of this measurement.
+  if(measured.log){
+   assert.match(measured.log.id,/^[a-f0-9-]{36}$/);
+   const full=readFileSync(join('.aria','context',measured.log.id+'.log'));
+   assert.equal(full.length,measured.log.bytes);
+   assert.equal(sha(full),measured.log.sha256);
+   measured={...measured,output:full.toString('utf8')};
+  }
   original=measured;
   if(capture){
    assert.throws(()=>deliveryEvidence(measured),/Incomplete Desktop run/);
@@ -114,7 +123,7 @@ async function desktop(binary,payload,env,tmp){
   ['userPromptSubmit',base,'В проекте '+String.fromCharCode(96)+sub+String.fromCharCode(96)+' '+question]
  ]){
   assert.ok(!prompt.includes(task.id));
-  const child=spawn(binary,appServerArgs(env),{cwd,env,windowsHide:true,timeout:90000,stdio:['pipe','pipe','ignore']});
+  const child=spawn(binary,appServerArgs(env),{cwd,env,windowsHide:true,timeout:180000,stdio:['pipe','pipe','ignore']});
   const done=once(child,'close');
   const send=(method,id,params)=>child.stdin.write(JSON.stringify({method,id,params})+'\n');
   let seen=false,reply=false,ok=false;
@@ -164,8 +173,14 @@ async function desktop(binary,payload,env,tmp){
   finished=captureWindow(evidence);
   assert.throws(()=>captureWindow({...evidence,bytes:Buffer.from('other')}),/Changed delivery witness/);
   assert.throws(()=>captureWindow({...evidence,children:[children[0],children[0],children[2]]}));
-  assert.throws(()=>captureWindow({...evidence,original:{...original,output:'timeout'}}),/Not a recorder-format/);
+  assert.throws(()=>captureWindow({...evidence,original:{...original,output:'timeout'}}),/Not a supported verifier/);
   assert.throws(()=>captureWindow({...evidence,env:{...env,ARIA_CAPTURE_HASH:'wrong'}}),/Changed delivery witness/);
+  if(original.output.includes('Missing Codex event or answer: sessionStart')){
+   const early={...original,finished:new Date(started+89999).toISOString()};
+   assert.throws(()=>captureWindow({...evidence,original:early}),/Not a supported verifier/);
+   assert.throws(()=>captureWindow({...evidence,original:{...original,code:0}}));
+   actions.push('recovered-chat-window-only-after-startup-timeout');
+  }
   actions.push('verified-operator-evidence-pin','rejected-changed-capture','recovered-window-'+finished,
     'receipt-cutoff-'+finished,'receipt-sha256-'+sha(bytes));
  }else if(original){

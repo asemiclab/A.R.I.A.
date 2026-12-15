@@ -1,10 +1,14 @@
-# A.R.I.A. 3.1.0 Stable
+# A.R.I.A. 3.2.0
 
 Плагин Asemic Lab для Codex. ARIA помогает восстановить задачу после перерыва, спланировать изменения, проверить результат и показать, какие решения ещё должен принять владелец. Сервера и внешней базы данных не требуется.
 
-Нужны Git, Node.js 20.12+ и Codex CLI с командами plugin. Для поиска по разнесённым словам через FTS5 используйте Node.js 24+. [GitHub](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0) · [GitVerse](https://gitverse.ru/asemiclab/A.R.I.A./releases/tag/v3.1.0).
+Нужны Git, Node.js 20.12+ и Codex CLI с командами plugin. Для поиска по разнесённым словам через FTS5 используйте Node.js 24+.
 
 В мастере установки проверьте профиль Codex. После установки перезапустите Codex, проверьте команды A.R.I.A. в Hooks и подтвердите доверие к ним. Откройте новый чат проекта. Установщики не имеют подписи издателя. На Windows проверены установка и откат. Для macOS 13+ проверена структура приложения Intel и Apple Silicon, запуск на Mac ещё предстоит.
+
+## Оркестрация агентов
+
+В новом чате проекта попросите «Подбери команду для проекта» или «Покажи команду». После утверждения и подключения команды мастер и плагин используют личную папку `a.r.i.a._skills` внутри CODEX_HOME. При установке из ZIP папка появится при первом сохранении. Для повторного использования попросите «Покажи мои профили» и «Подключи профиль demo», указав нужное имя. Команды и примеры приведены в [руководстве](skills/orchestrating-agents/commands.md).
 
 ## Установка из ZIP
 
@@ -27,7 +31,7 @@ codex plugin list
 
 ```powershell
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.1.0'
+$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.2.0'
 node "$plugin/skills/using-aria/scripts/memory.mjs" context
 node "$plugin/skills/verification-before-completion/scripts/acceptance.mjs" --help
 ```

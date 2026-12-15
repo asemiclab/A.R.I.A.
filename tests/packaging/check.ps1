@@ -8,13 +8,13 @@ $target=New-Item -ItemType Directory -Path $folder
 $build=Join-Path $root 'scripts/package-local.ps1'
 & $build -OutputDirectory $target.FullName
 & $build -OutputDirectory "$folder/repeat"
-$zip=Get-Item "$folder/aria-3.1.0.zip"
+$zip=Get-Item "$folder/aria-3.2.0.zip"
 $hash=(Get-FileHash $zip).Hash
 if((Get-FileHash "$folder/repeat/$($zip.Name)").Hash -ne $hash){throw 'Packages differ'}
 if([IO.File]::ReadAllText("$zip.sha256") -cne "$($hash.ToLowerInvariant())  $($zip.Name)`n"){throw 'Wrong checksum sidecar'}
 $expected=@('package.json')+@(Get-Content "$root/scripts/local-package-files.txt")
 $declared=[string[]]($expected+@('SHA256SUMS'))
-if($declared.Count -ne 45){throw 'Wrong inventory size'}
+if($declared.Count -ne 56){throw 'Wrong inventory size'}
 [Array]::Sort($declared,[StringComparer]::Ordinal)
 function Assert-AriaZipMembers([IO.Compression.ZipArchive]$Archive) {
  $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -75,15 +75,15 @@ if(Compare-Object $expected $listed -CaseSensitive){throw 'Contents differ'}
 $files=@(Get-ChildItem -LiteralPath $dir -File -Recurse -Force)
 if($files.Count -ne $expected.Count+1){throw 'Unexpected file'}
 foreach($p in $listed){
- if($p -match '(^|/)(tests|node_modules|\.git|\.aria|dist)(/|$)|\.(log|env|zip)$'){throw "Unexpected $p"}
+ if($p -match '(^|/)(tests|node_modules|\.git|\.aria|dist|profiles|a\.r\.i\.a\._skills|\.aria-private)(/|$)|\.(log|env|zip)$'){throw "Unexpected $p"}
  $source = if ($p -ceq 'README.md') { 'packaging/plugin-readme.md' } else { $p }
  if($p -ne 'package.json' -and (Get-FileHash "$root/$source").Hash -ne (Get-FileHash "$dir/$p").Hash){throw "Source mismatch $p"}
 }
-if(@($listed -cmatch '^skills/[^/]+/SKILL.md$').Count -ne 15){throw 'Catalog'}
+if(@($listed -cmatch '^skills/[^/]+/SKILL.md$').Count -ne 16){throw 'Catalog'}
 foreach($name in 'LICENSE','NOTICE','README.md','assets/mark.svg'){if($name -cnotin $listed){throw $name}}
 if((Get-FileHash "$dir/LICENSE").Hash -ne 'CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30'){throw 'License'}
 foreach($cmd in 'skills/using-aria/scripts/memory.mjs','skills/verification-before-completion/scripts/acceptance.mjs'){
  $help=node "$dir/$cmd" --help
- if($LASTEXITCODE -or !($help -match '3\.1\.0')){throw $cmd}
+ if($LASTEXITCODE -or !($help -match '3\.2\.0')){throw $cmd}
 }
 "PASS $($files.Count) entries, $($listed.Count) hashes, $($zip.Length) bytes"

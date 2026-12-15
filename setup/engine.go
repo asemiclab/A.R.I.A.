@@ -112,6 +112,14 @@ func apply(home string, p bundle) error {
 	if e := os.MkdirAll(base(home), 0700); e != nil {
 		return e
 	}
+	// Shared across versions. Never stage, replace or remove user teams.
+	library := filepath.Join(home, "a.r.i.a._skills")
+	if err := os.Mkdir(library, 0700); err != nil && !os.IsExist(err) {
+		return err
+	}
+	if info, err := os.Lstat(library); err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("invalid team library at %s", library)
+	}
 	lock := filepath.Join(base(home), ".install-lock")
 	if e := os.Mkdir(lock, 0700); e != nil {
 		return fmt.Errorf("installation locked: %w", e)
@@ -229,11 +237,12 @@ func saveManager() error {
 	if matchingFiles(src, dest, paths) {
 		return nil
 	}
-	// Replace only the exact published Windows RC6 manager. Preserve custom copies.
+	// Replace only the known Windows 3.1.0 managers. Preserve custom copies.
 	if info, err := os.Lstat(dest); err == nil {
-		if runtime.GOOS == "windows" && info.Mode().IsRegular() && info.Size() == 8282112 {
+		if runtime.GOOS == "windows" && info.Mode().IsRegular() && (info.Size() == 8282112 || info.Size() == 8283648) {
 			old, err := os.ReadFile(dest)
-			if err == nil && hash(old) == "9b9b9102ce531dd783f2deb7afb349aaeb3ece9db962de0e786624b1d86e8113" {
+			if err == nil && (hash(old) == "9b9b9102ce531dd783f2deb7afb349aaeb3ece9db962de0e786624b1d86e8113" ||
+				hash(old) == "b9917ee04b875aceadf3983eefd204ff2d99b67f17fb44c81c09a914bafad6b4") {
 				next, err := os.ReadFile(src)
 				if err != nil {
 					return err

@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ensure, filePath, hash, id, text, validate, validateReview } from './contract.mjs';
-import { readSource, snapshot } from './snapshot.mjs';
+import { readSource, snapshot, declaredInputs } from './snapshot.mjs';
 import { runCheck } from './checks.mjs';
 import { runReview } from './reviewer.mjs';
 
@@ -85,6 +85,18 @@ function journal(dir) {
     retain(record,file);
   }
   return {state,history,append};
+}
+
+// Later parallel tasks legitimately change the workspace. Bind only the reviewed
+// sources, check files, plan and review record for downstream dependency checks.
+export function reviewSeal(root,task) {
+  const {state,history}=journal(folder(root,task,false));
+  const plan=readPlan(root,state.path);
+  ensure(state.review&&hash(plan)===hash(state.plan),'STALE_PLAN');
+  const files=new Set([...plan.requirements,...plan.checks].flatMap(v=>v.files??[]));
+  const extra=plan.inputs?.length||plan.envKeys?.length?{inputs:declaredInputs(root,plan)}:{};
+  return hash({plan,...extra,review:state.review,last:history.at(-1),
+    files:[...files].map(path=>[path,readSource(root,path,state.run.snapshot)])});
 }
 
 function current(root,state) {

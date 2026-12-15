@@ -1,6 +1,6 @@
-# A.R.I.A. 3.1.0 Stable · Установка
+# A.R.I.A. 3.2.0 · Установка
 
-[Скачать сборку](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0) · [SHA-256](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/SHA256SUMS.txt)
+Сверьте SHA-256 с SHA256SUMS.txt из папки Installers. Профили команд хранятся в a.r.i.a._skills внутри CODEX_HOME.
 
 Скачайте установщик для своей ОС. Распакуйте ZIP, если выбран архив. Мастер откроется в локальном браузере, проверит Codex CLI, Git и Node.js 20.12+ и предложит подключить плагин. Перезапустите Codex, проверьте три обработчика в Hooks и подтвердите доверие. Начните новый чат. Для проверки обновлений и отката снова откройте мастер.
 
@@ -31,7 +31,7 @@ codex plugin list
 
 ```powershell
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.1.0'
+$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.2.0'
 node "$plugin/skills/using-aria/scripts/memory.mjs" context
 node "$plugin/skills/verification-before-completion/scripts/acceptance.mjs" --help
 ```

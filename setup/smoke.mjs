@@ -1,18 +1,23 @@
 import {output,win,sha} from './build.mjs'
-import {mkdtempSync,readFileSync} from 'node:fs'
+import {mkdirSync,copyFileSync,mkdtempSync,readFileSync,readdirSync} from 'node:fs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join,dirname,resolve} from 'node:path'
 import assert from 'node:assert/strict'
+for(const scenario of ['clean','upgrade']){
 const dir=mkdtempSync(join(tmpdir(),'aria-smoke-'))
 const env={...process.env,CODEX_HOME:join(dir,'профиль Codex'),LOCALAPPDATA:join(dir,'local')}
 const exe=join(output,win),expected=sha(readFileSync(exe))
 assert.equal(readFileSync(join(output,'SHA256SUMS'),'utf8').split(' ')[0],expected)
 const manager=join(env.LOCALAPPDATA,'Asemic Lab','ARIA','ARIA-Setup.exe')
+const previous=process.env.ARIA_SETUP_PRIOR_EXE||resolve('../../../1.release/3.1.0/Installers/ARIA-3.1.0-Windows-x64.exe')
+assert.equal(sha(readFileSync(previous)),'b9917ee04b875aceadf3983eefd204ff2d99b67f17fb44c81c09a914bafad6b4')
+mkdirSync(dirname(manager),{recursive:true})
+if(scenario==='upgrade')copyFileSync(previous,manager)
 for(const bin of [exe,manager]){
  assert.equal(sha(readFileSync(bin)),expected)
- const child=spawn(bin,['--local-url'],{cwd:dir,env,stdio:['ignore','pipe','inherit']})
+ const child=spawn(bin,['--local-url'],{cwd:dir,env,windowsHide:true,stdio:['ignore','pipe','inherit']})
  const done=once(child,'close')
  try{
   const [data]=await once(child.stdout,'data',{signal:AbortSignal.timeout(10000)})
@@ -27,15 +32,17 @@ for(const bin of [exe,manager]){
   assert.equal(s.Home,env.CODEX_HOME);assert.equal(s.Manager,manager);assert.ok(s.Ready)
   if(bin===exe){
    assert.equal(s.Current,'')
-   const result=await call('install');assert.equal(result.Warning,'');assert.equal(result.Current,'3.1.0')
-   assert.deepEqual(result.Inventory,{Hooks:3,Skills:15,Trusted:0})
-   console.log('Native installation verified',result.Inventory)
+   const result=await call('install');assert.equal(result.Warning,'');assert.equal(result.Current,'3.2.0')
+   assert.deepEqual(result.Inventory,{Hooks:3,Skills:16,Trusted:0})
+   assert.deepEqual(readdirSync(join(env.CODEX_HOME,'a.r.i.a._skills')),[])
+   console.log('Native installation verified with empty team library',result.Inventory)
   }else{
-   assert.equal(s.Current,'3.1.0');assert.ok(s.Active&&s.Embedded)
+   assert.equal(s.Current,'3.2.0');assert.ok(s.Active&&s.Embedded)
    console.log('Installed manager verified')
   }
   await call('close')
   assert.equal((await done)[0],0)
  }finally{if(child.exitCode===null)child.kill()}
 }
-console.log('PASS',expected)
+console.log('PASS',scenario,expected)
+}

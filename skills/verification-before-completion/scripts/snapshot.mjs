@@ -215,6 +215,16 @@ export function workspaceFiles(root) {
   return files;
 }
 
+export function declaredInputs(root,contract){
+  const files=(contract.inputs??[]).map(path=>{
+    if(!inspect(root,path)?.isFile())throw Error('Missing input: '+path);
+    const {digest,mode}=fingerprint(join(root,path),128*MiB);
+    return [path,digest,mode];
+  });
+  const env=(contract.envKeys??[]).map(key=>[key,process.env[key]===undefined?null:sha(process.env[key])]);
+  return {files,env};
+}
+
 export function snapshot(root, contract) {
   root = realpathSync(root);
   const required = new Set([

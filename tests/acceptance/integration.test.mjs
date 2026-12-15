@@ -10,7 +10,7 @@ const skills=new URL('../../skills/',import.meta.url);
 const read=path=>readFileSync(new URL(path,skills),'utf8');
 
 test('existing workflows carry the acceptance contract to both implementation paths and final status',()=>{
-  assert.equal(readdirSync(skills,{withFileTypes:true}).filter(e=>e.isDirectory()).length,15);
+  assert.equal(readdirSync(skills,{withFileTypes:true}).filter(e=>e.isDirectory()).length,16);
   for (const name of ['brainstorming','writing-plans','executing-plans','subagent-driven-development',
     'finishing-a-development-branch','verification-before-completion']) {
     const skill=read(name+'/SKILL.md');

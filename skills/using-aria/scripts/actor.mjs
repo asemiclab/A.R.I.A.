@@ -27,7 +27,7 @@ export function identify() {
   let osUser=null;
   try { osUser=userInfo().username; } catch { /* an anonymous runtime */ }
   return {type:client?'agent':null,client,agentId,threadId,sessionId,model,osUser,
-    pid:process.pid,version:'3.1.0',sources:{...sources,osUser:osUser?'os.userInfo':null,
+    pid:process.pid,version:'3.2.0',sources:{...sources,osUser:osUser?'os.userInfo':null,
       pid:'process.pid',version:'plugin',client:client?'environment':null,type:client?'environment':null}};
 }
 

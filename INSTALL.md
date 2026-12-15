@@ -1,6 +1,6 @@
-# A.R.I.A. 3.1.0 Stable · Installation
+# A.R.I.A. 3.2.0 · Installation
 
-[Downloads](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0) · [Checksums](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/SHA256SUMS.txt)
+Verify the files against SHA256SUMS.txt in Installers. Your team library lives in a.r.i.a._skills under CODEX_HOME.
 
 Open the installer for your platform. Extract the archive first if needed. The local browser wizard checks Codex CLI, Git and Node.js 20.12+, then offers to enable the plugin. Restart Codex, review the three commands in Hooks and approve them if trusted. Start a fresh chat. Reopen setup to check for updates or roll back.
 
@@ -15,10 +15,10 @@ Use Windows, Git, Node.js 20.12 or newer and a Codex CLI that supports plugins. 
 Download the ZIP and its checksum from the same trusted release or local handoff. From their directory run the following in PowerShell.
 
 ```powershell
-$zip = 'aria-3.1.0.zip'
-$expected = (Get-Content "$zip.sha256.txt" -Raw).Split(' ')[0]
+$zip = 'aria-3.2.0.zip'
+$expected = (Get-Content "$zip.sha256" -Raw).Split(' ')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
-$path = Join-Path $HOME 'Tools/aria-3.1.0'
+$path = Join-Path $HOME 'Tools/aria-3.2.0'
 if (Test-Path $path) { throw 'Choose a new directory' }
 [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $zip).Path, $path)
 ```
@@ -34,7 +34,7 @@ codex plugin add aria@aria-dev
 codex plugin list
 ```
 
-The variable applies only to this shell and its children. The profile may need its own login. Do not copy credentials. Confirm that aria@aria-dev is enabled at 3.1.0. Before trusting hooks, review [the three commands](skills/using-aria/scripts/codex-hooks.json) and [the handler](skills/using-aria/scripts/codex-memory.mjs). An update can require renewed trust. Start a fresh chat after installation.
+The variable applies only to this shell and its children. The profile may need its own login. Do not copy credentials. Confirm that aria@aria-dev is enabled at 3.2.0. Before trusting hooks, review [the three commands](skills/using-aria/scripts/codex-hooks.json) and [the handler](skills/using-aria/scripts/codex-memory.mjs). An update can require renewed trust. Start a fresh chat after installation.
 
 ## Upgrade and rollback
 

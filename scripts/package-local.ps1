@@ -26,6 +26,10 @@ function Read-Manifest([string]$Name) {
 
 $paths = Get-Content -LiteralPath "$PSScriptRoot/local-package-files.txt"
 foreach ($name in $paths) {
+    if ($name -match '(^|/)(profiles|a\.r\.i\.a\._skills|\.aria-private)(/|$)' -or
+        ($name -like 'skills/orchestrating-agents/*.json' -and $name -cne 'skills/orchestrating-agents/contracts.schema.json')) {
+        throw "Private team data cannot be packaged: $name"
+    }
     if ($name -cnotmatch '^[A-Za-z0-9._/-]+$' -or $name -match '(^|/)\.{0,2}(/|$)') {
         throw "Unsafe package path: $name"
     }
@@ -39,7 +43,7 @@ foreach ($name in $paths) {
     }
     $payload.Add($name, [IO.File]::ReadAllBytes($path))
 }
-if (@($paths -cmatch '^skills/[^/]+/SKILL\.md$').Count -ne 15) { throw 'Expected 15 skills' }
+if (@($paths -cmatch '^skills/[^/]+/SKILL\.md$').Count -ne 16) { throw 'Expected 16 skills' }
 
 $codex = Read-Manifest '.codex-plugin/plugin.json'
 $claude = Read-Manifest '.claude-plugin/plugin.json'

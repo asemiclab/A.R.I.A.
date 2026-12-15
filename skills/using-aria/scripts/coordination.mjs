@@ -101,7 +101,7 @@ function start(s,data) {
     decisions:topicDigest(s.events,data.topic),dependencies,baseline:fingerprint(s.files())};
 }
 
-function scopeReport(s,task) {
+function scopeReport(s,task,exceptions) {
   ensure(task?.action==='start','No active claim');
   const before=new Map(task.baseline);
   const after=s.files();
@@ -113,20 +113,24 @@ function scopeReport(s,task) {
   for(const claim of [...activeAtStart,...since]) {
     if(claim.id===task.id) continue;
     const end=s.events.find(e=>e.kind==='task' && e.id===claim.id && e.revision===claim.revision+1);
-    if(end && !end.binding) continue;
+    const frozen=end && exceptions?.partials?.get(claim.id+'@'+claim.revision);
+    if(end && !end.binding && !frozen) continue;
     const initial=since.includes(claim)?new Map(claim.baseline):before;
-    const final=end ? new Map(end.binding.verifiedScope) : null;
+    const final=end ? new Map(end.binding?.verifiedScope??frozen) : null;
     peers.push({initial,final,scope:claim.scope});
   }
   // Replay every reservation in journal order. The end of one must match
   // the start of the next. Include verified additions subsequently deleted.
-  const paths=new Set([...before.keys(),...after.keys()]);
+  // A retry inherits the unfinished outputs of the first claim. Peer accounting
+  // still starts at the most recent reservation, only own outputs accumulate.
+  const baseline=exceptions?.firstClaim ? new Map(exceptions.firstClaim.baseline) : before;
+  const paths=new Set([...baseline.keys(),...before.keys(),...after.keys()]);
   for(const peer of peers) if(peer.final) for(const path of peer.final.keys()) paths.add(path);
   for(const path of [...paths].sort()) {
     const observed=after.get(path)?.change;
     const original=before.get(path);
     if(includes(task.scope,path)) {
-      if(original!==observed) inside.push(path);
+      if(baseline.get(path)!==observed) inside.push(path);
       continue;
     }
     let expected=original, continuous=true;
@@ -135,16 +139,17 @@ function scopeReport(s,task) {
       if(peer.initial.get(path)!==expected) { continuous=false; break; }
       expected=peer.final ? peer.final.get(path) : observed;
     }
-    if(!continuous || expected!==observed) outside.push(path);
+    if(exceptions?.registry?.path===path && exceptions.registry.change===observed) parallel.push(path);
+    else if(!continuous || expected!==observed) outside.push(path);
     else if(original!==observed) parallel.push(path);
   }
   return {id:task.id,inside,outside,parallel,ok:outside.length===0};
 }
 
-export function coordinate(root,events,action,data) {
+export function coordinate(root,events,action,data,exceptions) {
   const s=state(root,events);
   if(action==='start') return start(s,data);
-  if(action==='scope') return scopeReport(s,latest(events,id(data)));
+  if(action==='scope') return scopeReport(s,latest(events,id(data)),exceptions);
   if(action==='reuse') {
     fields(data,['id','inputs','parameters'],'reuse');
     const event=latest(events,id(data.id));
@@ -174,10 +179,11 @@ export function coordinate(root,events,action,data) {
   }
   ensure(hash(owner())===hash(task.owner),'Only the claim owner can finish this run');
   if(action==='cancel') return {...base,action,reason:text(data.reason,'reason')};
-  const report=scopeReport(s,task);
+  const report=scopeReport(s,task,exceptions);
   for(const dep of task.dependencies) dependency(s,dep.id,dep.revision);
   ensure(report.ok,'Changes outside scope: '+report.outside.join(', '));
   const names=paths(data.files);
+  if(exceptions)ensure(report.inside.every(p=>names.includes(p)),'INCOMPLETE_OUTPUTS');
   ensure(names.every(p=>includes(task.scope,p)),'Outputs outside scope');
   const checkpoint={...base,action:'checkpoint',stage:'verified',next:'awaiting_approval',
     files:capture(root,names),confirmation:text(data.confirmation,'confirmation'),

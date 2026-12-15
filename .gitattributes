@@ -9,3 +9,6 @@ benchmarks/read.mjs -text
 packaging/plugin-readme.md -text
 benchmarks/*.csv -text
 *.exe -text
+**/profiles export-ignore
+**/a.r.i.a._skills export-ignore
+**/.aria-private export-ignore

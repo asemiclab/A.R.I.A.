@@ -3,6 +3,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 
 const routes=[
+ ['orchestrating-agents',/(?:сохрани|создай|покажи|подключи|загрузи|выведи)\s+(?:мне\s+)?(?:список\s+)?(?:личные\s+|мои\s+)?профил(?:ь|и|ей)(?:\s|$)|(?:save|show|list|load|attach) (?:team )?profiles?\b|(?:подключи|подбери|покажи|сформируй|отключи|смени|обнови)\s+(?:мне\s+)?команду(?:\s|$)|(?:покажи|проверь)\s+(?:состав команды|очередь задач|состояние команды)|(?:attach|connect|show|detach|propose|manage)\s+(?:the\s+)?(?:project\s+)?team\b/iu],
  ['diagnosing-aria',/диагностик\p{L}* сесси|расход токен|diagnose (?:this |the )?session|session cost/iu],
  ['writing-skills',/(?:создай|разработай|напиши|проверь).{0,48}навык|(?:write|author|create|improve) (?:a |an |new )*skill/iu],
  ['receiving-code-review',/замечани\p{L}* ревью|reviewer feedback|review comments|ответь на ревью/iu],

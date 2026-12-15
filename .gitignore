@@ -2,3 +2,6 @@
 dist/
 node_modules/
 *.log
+.aria-private/
+profiles/
+a.r.i.a._skills/

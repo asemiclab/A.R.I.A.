@@ -8,7 +8,7 @@ import { audit, identify, publicEvent } from './actor.mjs';
 import { coordinate, resumeContext, resumeWork, checkCompletion } from './coordination.mjs';
 import { changeTask } from './tasks.mjs';
 
-const help = `A.R.I.A. 3.1.0 — память проекта
+const help = `A.R.I.A. 3.2.0 — память проекта
 В корне Git-проекта выполните node <путь>/memory.mjs <команда>
   context [topic]                   Действующие решения и незавершённые задачи
   context --summary                 Краткие данные для обработчика Codex

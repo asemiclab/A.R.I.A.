@@ -1,5 +1,11 @@
 # ARIA changes
 
+## [3.2.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.2.0)
+
+- Coordinate Codex agents with 11 roles, dependency checks, resource reservations and independent review.
+- Reuse local, versioned team profiles across projects. Personal profiles are excluded from release files.
+- Passed 30 orchestration checks and 158 tests from the packaged ZIP. Windows installation, update and rollback verified. The unsigned macOS Universal build passed structural checks only.
+
 ## 3.1.0 Stable
 
 - Promoted the RC6 plugin code with updated installation instructions. Added a verified upgrade path from the previous 3.1.0 build. The Windows wizard recognizes the original RC6 setup executable.

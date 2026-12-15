@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execute } from './workflow.mjs';
 
-const help=`A.R.I.A. 3.1.0 • Проверяемая приёмка
+const help=`A.R.I.A. 3.2.0 • Проверяемая приёмка
 Из корня Git-проекта выполните node <путь>/acceptance.mjs <команда> [--json]
   plan <путь-к-договорённостям.json>
   check <задача>

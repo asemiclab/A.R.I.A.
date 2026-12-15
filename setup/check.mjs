@@ -1,4 +1,4 @@
-import {prepare,build,win,mac,sha,root,output} from './build.mjs'
+import {portable,prepare,build,win,mac,sha,root,output} from './build.mjs'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {join,resolve} from 'node:path'
@@ -6,9 +6,11 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {inflateRawSync,crc32} from 'node:zlib'
 const work=prepare()
-const env={...process.env,ARIA_SETUP_LEGACY:process.env.ARIA_SETUP_LEGACY||resolve(root,'../../releases/3.0.0/aria-3.0.0.zip'),ARIA_SETUP_ORIGINAL:process.env.ARIA_SETUP_ORIGINAL||resolve(root,'../../releases/3.1.0-rc.6/aria-3.1.0.zip')}
+const env={...process.env,ARIA_SETUP_LEGACY:process.env.ARIA_SETUP_LEGACY||resolve(root,'../../Installers/releases/3.0.0/aria-3.0.0.zip'),ARIA_SETUP_ORIGINAL:process.env.ARIA_SETUP_ORIGINAL||resolve(root,'../../../1.release/3.1.0/Installers/aria-3.1.0.zip'),ARIA_SETUP_RC6:process.env.ARIA_SETUP_RC6||resolve(root,'../../Installers/releases/3.1.0-rc.6/aria-3.1.0.zip')}
 assert.equal(sha(readFileSync(env.ARIA_SETUP_LEGACY)),'085fcb9d3a4d6f88e2e81659e66fdfec80908afc9574bc2373f4a63fa978bf6d')
 const payload=readFileSync(join(work,'payload.zip'))
+assert.equal(sha(payload),'aedba413f0956314590bac825fe2fb74da4e46fc0f07921fe9b75dee2fd1c22f')
+assert.equal(sha(readFileSync(env.ARIA_SETUP_ORIGINAL)),'ac1c1323e1bd0548d0d8261e514fae9c6e1578ca9b747222bfbdd1cf08929278')
 function verifyMac(z){
  const end=z.length-22
  assert.equal(z.readUInt32LE(end),0x06054b50)
@@ -61,8 +63,14 @@ try{
  assert.equal(exe.readUInt32LE(pe),0x4550);assert.equal(exe.readUInt16LE(pe+4),0x8664);assert.equal(exe.readUInt16LE(pe+24+68),2)
  assert.ok(exe.includes(payload)&&exe.includes(Buffer.from('asInvoker'))&&exe.includes(readFileSync(join(root,'setup/icons/32.png'))))
  verifyMac(z)
- assert.equal(readFileSync(join(output,'SHA256SUMS'),'utf8'),sha(exe)+'  '+win+'\n'+sha(z)+'  '+mac+'\n')
- const actions=['windows-exe','universal-mac','dependencies','upgrade-rollback','real-codex','update-integrity','wizard']
+ const portableBytes=readFileSync(join(output,portable))
+ const nameSize=portableBytes.readUInt16LE(26)
+ assert.equal(portableBytes.readUInt16LE(portableBytes.length-12),1)
+ assert.equal(portableBytes.toString('utf8',30,30+nameSize),win)
+ assert.deepEqual(inflateRawSync(portableBytes.subarray(30+nameSize,30+nameSize+portableBytes.readUInt32LE(18))),exe)
+ assert.equal(readFileSync(join(output,'SHA256SUMS'),'utf8'),sha(exe)+'  '+win+'\n'+sha(z)+'  '+mac+'\n'+sha(portableBytes)+'  '+portable+'\n')
+ execFileSync(process.execPath,['setup/smoke.mjs'],{cwd:root,env,stdio:'inherit',timeout:240000})
+ const actions=['windows-archive','native-smoke','windows-exe','universal-mac','dependencies','upgrade-rollback','real-codex','update-integrity','wizard']
  if(env.ARIA_PROJECT_REPORT_PATH)writeFileSync(env.ARIA_PROJECT_REPORT_PATH,JSON.stringify({schema_version:1,verification_id:env.ARIA_PROJECT_VERIFICATION_ID,candidate_digest:env.ARIA_PROJECT_CANDIDATE_DIGEST,cases:[{id:'SETUP',status:'passed',actual:'pass',actions}]}))
  console.log('Verified',actions)
 }finally{rmSync(work,{recursive:true,force:true})}

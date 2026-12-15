@@ -247,7 +247,7 @@ test('startup invokes installed memory on a subdirectory, filters prose and leav
   const before=()=>snapshot(p.parent);
   const original=before();
   const context=hook(sub,undefined,{GIT_DIR:p.parent});
-  for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/3\.1\.0/]) assert.match(context,re);
+  for(const re of [/DR7/,/T73/,/ready/,/context/,/resume/,/3\.2\.0/]) assert.match(context,re);
   assert.doesNotMatch(context,/PRIVATE_|CSV/);
   assert.deepEqual(before(),original);
   assert.equal(hook(p.root,'Continue'), '');

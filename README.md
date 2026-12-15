@@ -4,13 +4,30 @@
 
 # A.R.I.A. for Codex
 
+**[Download A.R.I.A. 3.2.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.2.0)** · [Install](INSTALL.md) · [Agent orchestration](skills/orchestrating-agents/SKILL.md)
+
+**Run a team of Codex agents from one chat.** Ask Codex to suggest a team for your project. Approve the roles, then decide which tasks to delegate. A.R.I.A. checks dependencies, reserves shared resources and tracks independent reviews in a single report.
+
+> Suggest a team for this project. Show me what can run in parallel and what needs my decision.
+
+### How we planned work on AgroVisor
+
+Our agricultural monitoring project had **72 tasks**. The imagery team needed field boundaries, but the web team could start scaffolding the portal straight away. A.R.I.A. read the task register and identified **3 tasks with no prerequisites**. Simulating acceptance of the first unlocked two more, bringing the queue to **4 eligible tasks**. The register stayed untouched.
+
+In a separate test repository, two Codex agents worked in parallel. A third received its task only after both results passed review and were accepted. **All three tasks were accepted.**
+
+Choose from 11 roles. Save your team privately or keep it in one project. Attaching a profile does not start work. Parallel assignments require a Codex client with subagent support. [Team commands in Russian](skills/orchestrating-agents/commands.md)
+
+### Project memory and verification
+
+
 **Find the failure in a long build log. Pick up where you left off in a fresh chat.** A.R.I.A. keeps decisions, checks and logs in your Git project. Codex gets a summary and can retrieve the exact lines it needs. When a file changes, the plugin flags stale evidence.
 
-**[3.1.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.1.0)** · [Windows x64](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/ARIA-3.1.0-Windows-x64.exe) · [macOS 13+ Intel and Apple Silicon](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/ARIA-3.1.0-macOS-Universal.zip) · [Plugin ZIP](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/aria-3.1.0.zip) · [Previous release 3.0.0](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.0.0)
+[Install 3.2.0](INSTALL.md) · Windows x64 · macOS 13+ Intel and Apple Silicon · Plugin ZIP
 
-Stable plugin. Tested on Windows. The Mac app passed structural checks and still needs a native run. Installers have no publisher signature. [Checksums](https://github.com/asemiclab/A.R.I.A./releases/download/v3.1.0/SHA256SUMS.txt).
+Installation tested on Windows. The Mac app passed structural checks. Installers are unsigned. Checksums are in SHA256SUMS.txt.
 
-## Where A.R.I.A. saves tokens
+## Token measurements from 3.1.0
 
 | Workload | Before → after | Saved |
 |---|---:|---:|
@@ -36,7 +53,7 @@ The demo creates a temporary repository. It finds a single error among 500,000 s
 
 Open the installer for your platform. Extract the archive first if needed. The local browser wizard checks Codex CLI, Git and Node.js 20.12+, then offers to enable the plugin. Restart Codex, review the three commands in Hooks and approve them if trusted. Start a fresh chat. Reopen setup to check for updates or roll back.
 
-If upgrading from RC6, run the new installer once. Both builds use version 3.1.0. The installer compares their contents and backs up the earlier package.
+Setup keeps the previous version for rollback. Personal teams stay in a.r.i.a._skills under CODEX_HOME.
 
 ### Manual setup
 

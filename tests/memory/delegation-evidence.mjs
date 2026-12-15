@@ -163,7 +163,7 @@ function checkedEvent(entries,name,pin){
   if(file===name)selected=record;
  }
  assert.equal(entries.at(-1)?.[1].event.type,'checking','Missing current check');
- assert.equal(entries[0][1].event.plan.task,'RELEASE-310');
+ assert.equal(entries[0][1].event.plan.task,'RELEASE-320');
  assert.equal(selected?.event.type,'checked');
  assert.equal(selected.hash,pin,'Different original check');
  const event=selected.event;
