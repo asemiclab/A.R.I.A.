@@ -93,6 +93,21 @@ export function observerStamp(dest,proof,receipts){
  return 'AT10 '+JSON.stringify({dest,script,runtime:proof.runtime,watch:'orchestrator.mjs watch',
    digest:sha(JSON.stringify([proof,receipts]))});
 }
+// Separate Windows processes can quantize the same delivery one millisecond
+// apart. This allowance applies only to the per-message clock comparison.
+// Strict order, duration, runtime and the independent execution stamp remain mandatory.
+function verifyReceiptTimes(receipts){
+ assert.equal(receipts.length,5);
+ for(const [i,{received,data}] of receipts.entries()){
+   assert.equal(data.tick,i+1);assert.equal(data.intervalMinutes,1);
+   const sent=Date.parse(data.at),read=Date.parse(received);
+   assert.ok(Number.isFinite(sent)&&Number.isFinite(read)&&read>=sent-1,'Observer clock discrepancy exceeds 1 ms');
+   if(i){
+     assert.ok(sent-Date.parse(receipts[i-1].data.at)>=59000);
+     assert.ok(read>Date.parse(receipts[i-1].received),'Receipts out of order');
+   }
+ }
+}
 export function verifyObserver(dest,proof,receipts,fingerprint,log){
  assert.equal(proof.runtime,fingerprint);
  for(const key of ['before','after'])assert.match(proof[key],/^[a-f0-9]{64}$/);
@@ -103,11 +118,7 @@ export function verifyObserver(dest,proof,receipts,fingerprint,log){
  assert.equal(proof.rows[4].alerts[0].severity,'critical');
  const first=Date.parse(receipts[0].data.at),last=Date.parse(receipts[4].received);
  assert.ok(last-Date.parse(receipts[0].received)>=239000);
- for(const [i,{received,data}] of receipts.entries()){
-   assert.equal(data.tick,i+1);assert.equal(data.intervalMinutes,1);
-   assert.ok(Date.parse(received)>=Date.parse(data.at));
-   if(i)assert.ok(Date.parse(data.at)-Date.parse(receipts[i-1].data.at)>=59000);
- }
+ verifyReceiptTimes(receipts);
  const stamp=observerStamp(dest,proof,receipts);
  const matches=log.filter(({type,payload:p})=>type==='event_msg'&&p.type==='item_completed'&&
    p.thread_id===log[0].payload.id&&p.item?.type==='CommandExecution'&&
@@ -131,6 +142,15 @@ export function observerEvidence(dest,fingerprint,log){
  assert.throws(()=>verify({...proof,runtime:'0'.repeat(64)}));
  const edited=structuredClone(receipts);
  edited[1].received=edited[2].received;
+ assert.throws(()=>verify(proof,edited),/Receipts out of order/);
+ const at=Date.parse(edited[1].data.at);
+ edited[1].received=new Date(at-2).toISOString();
+ assert.throws(()=>verify(proof,edited),/exceeds 1 ms/);
+ edited[1].received=new Date(at-1).toISOString();
+ verifyReceiptTimes(edited);
+ // A plausible but edited receipt must still fail the external stamp check.
+ if(edited[1].received===receipts[1].received)edited[1].received=new Date(at).toISOString();
  assert.throws(()=>verify(proof,edited),/Missing or ambiguous/);
+ assert.throws(()=>verify(proof,receipts.slice(0,4)),assert.AssertionError);
  return ['observer-five-receipts-'+sha(JSON.stringify(receipts)),'observer-execution-'+execution];
 }

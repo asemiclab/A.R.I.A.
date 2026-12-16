@@ -1,5 +1,11 @@
 # A.R.I.A. changes
 
+## [3.3.1 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.1)
+
+- Launch a project team with a short request in local Codex Desktop.
+- Match roles to the plan, open named chats and deliver ready assignments.
+- Reuse existing assignments on resume and handle rework after a reviewer requests changes.
+
 ## [3.3.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.0)
 
 - Identify the manager and open a named project chat for each agent.

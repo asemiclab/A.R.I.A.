@@ -1,6 +1,6 @@
-# A.R.I.A. 3.3.0
+# A.R.I.A. 3.3.1
 
-В Codex Desktop скажите «Сделай этот чат управляющим и создай отдельные чаты для участников команды». Общие задачи направляйте в 👑 A.R.I.A. | Управляющий. Команда «Покажи чаты команды» возвращает список и статусы. [Руководство](skills/orchestrating-agents/commands.md).
+В Codex Desktop скажите «ARIA, создай чаты и раздай задачи». Общие задачи направляйте в 👑 A.R.I.A. | Управляющий. Команда «Покажи чаты команды» возвращает список и статусы. [Руководство](skills/orchestrating-agents/commands.md).
 
 Плагин Asemic Lab для Codex. ARIA помогает восстановить задачу после перерыва, спланировать изменения, проверить результат и показать, какие решения ещё должен принять владелец. Сервера и внешней базы данных не требуется.
 
@@ -33,7 +33,7 @@ codex plugin list
 
 ```powershell
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.3.0'
+$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.3.1'
 node "$plugin/skills/using-aria/scripts/memory.mjs" context
 node "$plugin/skills/verification-before-completion/scripts/acceptance.mjs" --help
 ```

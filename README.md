@@ -4,21 +4,15 @@
 
 # A.R.I.A. for Codex
 
-**[Download A.R.I.A. 3.3.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.0)** · [Install](INSTALL.md) · [Agent orchestration](skills/orchestrating-agents/SKILL.md)
+**[Download A.R.I.A. 3.3.1 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.1)** · [Install](INSTALL.md) · [Agent orchestration](skills/orchestrating-agents/SKILL.md)
 
-**One chat for decisions. A named chat for each agent.** In a local Codex Desktop project, look for **👑 A.R.I.A. | Управляющий** to set priorities. Open an agent’s chat to see its assignment, follow the work or ask how it reached a result.
+**“ARIA, create agent chats and assign tasks.”**
 
-## What changes in 3.3.0
+With a project plan in place, one request in local Codex Desktop starts your team. A.R.I.A. 3.3.1 reads the plan, selects roles, opens named chats and sends each agent the work it can start.
 
-- **Find your team.** Ask “Show agent chats” for the manager, each participant and the last observed task status. The manager refreshes titles when it checks in.
-- **Keep the conversation together.** Follow-up assignments go to the same chat by ID. If delivery is interrupted, the manager checks for an existing chat before trying again.
-- **Recover after an interruption.** A completed run stays closed when A.R.I.A. recovers the last acceptance or reconciles a CSV update.
+**Where do I go next?** Look for 👑 to reach the manager. Ask “Show agent chats” for links and recent status. When you resume, A.R.I.A. checks assignments and reuses the linked chats.
 
-## Try it in a project
-
-Ask “Make this the manager chat. Create separate chats for a developer and a reviewer. Show me where to write.” Confirm the team and authorize the chat actions. This requires the chat management tools in Codex Desktop. Team profiles stay local.
-
-## Team capabilities
+## What your team can do
 
 | Capability | What you gain |
 |---|---|
@@ -37,11 +31,9 @@ That last check can catch a mismatch that slips through separate tests. For exam
 
 ## Try it in your project
 
-Open a trusted Git project with at least one commit and start a new Codex chat.
+Open a local Git project with an initial commit in Codex Desktop. One-command launch requires access to chat tools. If the goal is missing, the manager will ask what to build.
 
-> Suggest a team for this project. Show me who owns each part, which tasks can run in parallel and what needs my approval.
-
-When you're happy with the proposal, ask Codex to **attach this team**. Give a separate instruction to start work. In another project, ask **“Show my profiles”** to reuse a team. Profiles stay local. Parallel work requires a Codex client with subagent support.
+To discuss roles first, ask “Suggest a team for this project.” Ask “Show my profiles” to reuse a saved team. [Launch protocol](skills/orchestrating-agents/commands.md).
 
 ## How A.R.I.A. saves tokens on long logs
 
@@ -68,7 +60,7 @@ The demo creates a temporary repository. It finds a single error among 500,000 s
 
 ## Try the plugin
 
-[Download 3.3.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.0) · Windows x64 · macOS 13+ Universal · ZIP
+[Download 3.3.1 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.1) · Windows x64 · macOS 13+ Universal · ZIP
 
 Installation, upgrade and rollback were tested on Windows. The Mac build passed structural checks only. Installers are unsigned. Verify your download against SHA256SUMS.txt.
 

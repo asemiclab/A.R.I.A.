@@ -1,4 +1,4 @@
-# A.R.I.A. 3.3.0 · Installation
+# A.R.I.A. 3.3.1 · Installation
 
 Verify the files against SHA256SUMS.txt in Installers. Your team library lives in a.r.i.a._skills under CODEX_HOME.
 
@@ -15,10 +15,10 @@ Use Windows, Git, Node.js 20.12 or newer and a Codex CLI that supports plugins. 
 Download the ZIP and its checksum from the same trusted release or local handoff. From their directory run the following in PowerShell.
 
 ```powershell
-$zip = 'aria-3.3.0.zip'
+$zip = 'aria-3.3.1.zip'
 $expected = (Get-Content "$zip.sha256" -Raw).Split(' ')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
-$path = Join-Path $HOME 'Tools/aria-3.3.0'
+$path = Join-Path $HOME 'Tools/aria-3.3.1'
 if (Test-Path $path) { throw 'Choose a new directory' }
 [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $zip).Path, $path)
 ```
@@ -34,7 +34,7 @@ codex plugin add aria@aria-dev
 codex plugin list
 ```
 
-The variable applies only to this shell and its children. The profile may need its own login. Do not copy credentials. Confirm that aria@aria-dev is enabled at 3.3.0. Before trusting hooks, review [the three commands](skills/using-aria/scripts/codex-hooks.json) and [the handler](skills/using-aria/scripts/codex-memory.mjs). An update can require renewed trust. Start a fresh chat after installation.
+The variable applies only to this shell and its children. The profile may need its own login. Do not copy credentials. Confirm that aria@aria-dev is enabled at 3.3.1. Before trusting hooks, review [the three commands](skills/using-aria/scripts/codex-hooks.json) and [the handler](skills/using-aria/scripts/codex-memory.mjs). An update can require renewed trust. Start a fresh chat after installation.
 
 ## Upgrade and rollback
 

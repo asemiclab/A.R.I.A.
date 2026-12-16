@@ -24,8 +24,8 @@ export function base(t,r){
  return t.roles.includes(r)?r:t.specializations.find(s=>s.id===r)?.base;
 }
 const matches=[
- ['frontend',/react|frontend|интерфейс|веб-форм/iu,'UI'],
- ['backend',/backend|fastapi|postgres|серверн/iu,'Server and data'],
+ ['frontend',/react|frontend|фронтенд|интерфейс|веб-форм|\bvue\b|\bangular\b/iu,'UI'],
+ ['backend',/backend|б[эе]кенд|fastapi|postgres|серверн|\bapi\b|\bsql\b/iu,'Server and data'],
  ['gis',/геодан|геометр|maplibre|postgis|\bgis\b/iu,'Spatial data'],
  ['audio',/speech|аудио|распознаван.+реч/iu,'Audio'],
  ['architect',/архитектур|architecture/iu],

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "A.R.I.A. 3.3.0 orchestration records",
+  "title": "A.R.I.A. 3.3.1 orchestration records",
   "$defs": {
     "team": {
       "type": "object",

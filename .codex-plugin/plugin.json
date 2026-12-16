@@ -1,6 +1,6 @@
 {
   "name": "aria",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "description": "Plan changes, detect conflicts and verify evidence before accepting work in a Git project.",
   "author": {
     "name": "Asemic Lab"
@@ -17,6 +17,7 @@
     "composerIcon": "./assets/mark.svg",
     "logo": "./assets/mark.svg",
     "defaultPrompt": [
+      "ARIA, создай чаты и раздай задачи.",
       "Check which project decisions apply and whether the last checkpoint is still usable.",
       "Find missing evidence for this change before we merge."
     ]

@@ -30,7 +30,7 @@ function inventory(root){
 export function verifyInstallation(payload,installed,scratch){
   const expected=inventory(payload);
   const files=expected.filter(([,type])=>type!=='directory');
-  assert.equal(files.length,57);
+  assert.equal(files.length,58);
   assert.ok(files.every(([p])=>!/(^|\/)(profiles|a\.r\.i\.a\._skills|\.aria-private)(\/|$)/i.test(p)));
   const lines=readFileSync(join(payload,'SHA256SUMS'),'utf8').trimEnd().split(/\r?\n/);
   assert.deepEqual(lines.sort(),files.filter(([p])=>p!=='SHA256SUMS').map(([p,h])=>h+'  '+p).sort());

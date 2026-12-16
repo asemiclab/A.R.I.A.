@@ -1,0 +1,55 @@
+{
+  "task": "AUTO331",
+  "requirements": [
+    {
+      "id": "launch",
+      "expected": "Short prompts route to a project-independent Desktop launch. Assign workers and reviewers, reuse teams and chats, fail closed without permission.",
+      "files": [
+        "skills/orchestrating-agents/scripts/launch.mjs",
+        "skills/using-aria/scripts/coordination.mjs",
+        "skills/orchestrating-agents/scripts/planner.mjs",
+        "skills/orchestrating-agents/scripts/orchestrator.mjs",
+        "skills/orchestrating-agents/scripts/store.mjs",
+        "skills/orchestrating-agents/scripts/engine.mjs",
+        "skills/orchestrating-agents/scripts/chats.mjs",
+        "skills/orchestrating-agents/scripts/team.mjs",
+        "skills/orchestrating-agents/SKILL.md",
+        "skills/orchestrating-agents/commands.md",
+        "skills/using-aria/scripts/guide.mjs",
+        "skills/using-aria/scripts/codex-memory.mjs"
+      ]
+    },
+    {
+      "id": "desktop",
+      "expected": "Visible named chats and acknowledged assignments from a single explicit user command in Codex Desktop",
+      "files": [
+        "skills/orchestrating-agents/commands.md"
+      ],
+      "manual": "Check visible manager, worker, reviewer, actual ack and same chat IDs on retry in a fresh Desktop project."
+    }
+  ],
+  "checks": [
+    {
+      "id": "launch",
+      "argv": [
+        "node",
+        "tests/orchestration/verify-start.mjs"
+      ],
+      "files": [
+        "tests/orchestration/verify-start.mjs",
+        "tests/orchestration/start.test.mjs"
+      ],
+      "timeoutMs": 180000,
+      "cases": [
+        {
+          "id": "cli",
+          "requirement": "launch",
+          "expected": "passed",
+          "actions": [
+            "suite"
+          ]
+        }
+      ]
+    }
+  ]
+}

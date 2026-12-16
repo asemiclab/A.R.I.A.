@@ -82,7 +82,7 @@ function appEvidence(input) {
   assert.equal(regular.cwd,meta.cwd);
   const chat=ordinary.filter(r=>r.type==='response_item').map(r=>r.payload);
   const answer=chat.findIndex(i=>i.role==='assistant');
-  const start=chat.findIndex(i=>i.role==='developer' && i.content?.[0]?.text?.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
+  const start=chat.findIndex(i=>i.role==='developer' && i.content?.[0]?.text?.startsWith('A.R.I.A 3.3.1 / automatic memory.mjs context.'));
   const user=chat.slice(0,start).findLastIndex(i=>i.role==='user' && i.content?.[0]?.text);
   assert.ok(user>=0 && start>user && answer>start);
   const originalQuestion=chat[user].content[0].text;

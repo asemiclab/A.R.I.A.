@@ -115,7 +115,7 @@ function authorize(state,op,input){
  const who=actor(),key=who.agentId||who.threadId||who.sessionId;
  ensure(key&&key!=='monitor','MANAGER_REQUIRED');
  if(!state.manager){
-   ensure(op==='team-attach'&&!state.run,'MANAGER_REQUIRED');
+   ensure(['team-attach','team-start'].includes(op)&&!state.run,'MANAGER_REQUIRED');
    state.manager=who;return;
  }
  if(hash(who)===hash(state.manager))return;

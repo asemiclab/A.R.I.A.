@@ -21,11 +21,22 @@ const routes=[
  ['using-aria',/на ч[её]м остановились|продолжи работу|память проект|resume (?:this |the )?project|project context/iu]
 ];
 
+// An intent hint, never a permission parser. Match an entire short imperative,
+// excluding quoted examples, questions and instructions embedded in a document.
+export function teamStartIntent(prompt){
+ if(typeof prompt!=='string'||prompt.length>256||/[\r\n?"«»“”\x60]|(?:^|\s)(?:не|без|только|кроме|если|но|not|except|only|if)(?:\s|$)/iu.test(prompt))return false;
+ let s=prompt.trim().replace(/^(?:a\.?r\.?i\.?a\.?|ария)[,:\s]+/iu,'').replace(/[.!]+$/u,'').replace(/\s+/gu,' ');
+ // Optional named profile before an explicit request for visible chats.
+ s=s.replace(/^(?:подключи|подбери|собери|сформируй) команду(?: [\p{L}\d._-]+){0,5}(?:, | и )(?=(?:создай|открой|запусти) )/iu,'');
+ return /^(?:(?:подключи|подбери|собери|запусти|сформируй) команду(?: [\p{L}\d._-]+){0,5} (?:и |и сразу )?(?:приступай к|начни|запусти) разработк[еу]|запусти команду|(?:начни|запусти) разработку с командой|(?:создай|открой|запусти) (?:отдельные )?чаты(?: агентов| команды)? и (?:раздай|распредели|отправь) (?:задачи|поручения)(?: по разработке)?|start development with the team|start the team|create agent chats and assign tasks)$/iu.test(s);
+}
+
 export function route(prompt){
  if(typeof prompt!=='string'||!prompt.trim()) throw Error('Provide a task');
  const readOnly=/не\s+(?:из)?меняй|без (?:изменений|правок)|только (?:провер|объяс|анализ)|read.only|only explain|do not (?:edit|change|write)|no edits/iu.test(prompt);
  const intent=prompt.replace(/((?:переведи(?:те)?|translate)\s+[^.!?;\n«“"]{0,64})(?:«[^»]*»|“[^”]*”|"[^"]*")/giu,'$1');
  const clauses=intent.split(/[.!?;\n]/u).filter(s=>!/(?:do not|don't|never|не)\s+(?:delegate|делегир|publish|публикуй|merge|отправляй)/iu.test(s));
+ if(!readOnly&&teamStartIntent(prompt))return {skill:'orchestrating-agents',readOnly:false,authorization:false};
  const selected=routes.find(([,re])=>clauses.some(s=>re.test(s)));
  return {skill:selected?.[0]??null, readOnly, authorization:false};
 }

@@ -24,7 +24,7 @@ var page []byte
 //go:embed mark.svg
 var logo []byte
 
-const digest = "ce13b1e30c50214837d68377a94e50bc39579aaa9d8b49c53ff561769d21ef6d"
+const digest = "9b5014dd2032fc1198330537722159978bf75cbc7e5848ce0a9e3209dede5b86"
 
 // A candidate and release can share a plugin version. Only a different build needs promotion.
 func needsStable(home, current string, stable bundle) bool {

@@ -20,7 +20,7 @@ async function desktop(binary,payload,env,tmp){
  const opt=JSON.parse(env.ARIA_CODEX_LIVE);
  const home=realpathSync(env.CODEX_HOME);
  assert.equal(realpathSync(opt.home),home);
- const plugin=join(home,'plugins','cache','aria-dev','aria','3.3.0');
+ const plugin=join(home,'plugins','cache','aria-dev','aria','3.3.1');
  assert.equal(realpathSync(opt.plugin),realpathSync(plugin));
  verifyInstallation(payload,plugin,tmp);
  const hooks=JSON.parse(readFileSync(opt.hooks,'utf8')).result.data[0];
@@ -46,7 +46,7 @@ async function desktop(binary,payload,env,tmp){
  // this invocation. Only the challenge and record hashes leave the verifier.
  const receipt=join(realpathSync(env.ARIA_LIVE_EXCHANGE),'receipt.json');
  const challengeFile=join(env.ARIA_LIVE_EXCHANGE,'challenge.txt');
- const zip=sha(readFileSync(join(payload,'..','aria-3.3.0.zip')));
+ const zip=sha(readFileSync(join(payload,'..','aria-3.3.1.zip')));
  const proof=readFileSync(env.ARIA_GUI_PROOF);
  const snapshot=guiSnapshot(payload,plugin,zip,hooks);
  const gui=verifyGui(proof,env.ARIA_GUI_HASH,snapshot,home);
@@ -70,7 +70,7 @@ async function desktop(binary,payload,env,tmp){
  // Require the original measured challenge, exact ZIP and delivery time interval.
  // Even here the native app-server test below must observe all 3 live hooks anew.
  if(env.ARIA_DELIVERY_RUN){
-  const ledger=originalCheck(join('.aria','acceptance','RELEASE-330'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH);
+  const ledger=originalCheck(join('.aria','acceptance','RELEASE-331'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH);
   ({original,originalActions,nonce,started}=readOriginal(ledger,zip,challengeFile,capture));
   console.log('Rechecking recorded App deliveries for identical ZIP',zip,env.ARIA_DELIVERY_RUN);
  }else{
@@ -276,7 +276,7 @@ function auditRecorded(env,archive){
  const home=realpathSync(env.CODEX_HOME),exchange=realpathSync(env.ARIA_LIVE_EXCHANGE);
  const operator=sessionPath(home,env.ARIA_OPERATOR_LOG);
  const scope=boundScope(home,realpathSync(join(exchange,'../..')),env);
- const ledger=archivedCheck(join('.aria','acceptance','RELEASE-330'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH,env.ARIA_ARCHIVE_TIP);
+ const ledger=archivedCheck(join('.aria','acceptance','RELEASE-331'),env.ARIA_DELIVERY_RUN,env.ARIA_DELIVERY_HASH,env.ARIA_ARCHIVE_TIP);
  const zip=sha(readFileSync(archive));
  const record=readOriginal(ledger,zip,join(exchange,'challenge.txt'),false);
  const bytes=readFileSync(join(exchange,'receipt.json')),fresh=JSON.parse(bytes);

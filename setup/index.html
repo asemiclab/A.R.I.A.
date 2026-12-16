@@ -36,7 +36,7 @@ progress{accent-color:#668213;width:100%;margin:16px 0}#note{margin-top:8px}
 </style></head>
 <body><main>
 <header><div class="brand"><img alt="" src="/mark.svg">A.R.I.A.</div><nav><button id="ru">RU</button><button id="en">EN</button></nav></header>
-<section><aside><b>3.3.0</b><ol id="steps"></ol>
+<section><aside><b>3.3.1</b><ol id="steps"></ol>
 <svg aria-hidden="true" viewBox="0 0 256 256" fill="none" stroke="currentColor"><defs><path id="a" d="M18 219L94 48Q104 25 128 25Q152 25 162 48L238 219H184L128 89L72 219Z"/></defs>
 <g opacity=".18"><use href="#a" y="-36"/><use href="#a" y="-24"/><use href="#a" y="-12"/></g><use href="#a"/><circle fill="currentColor" cx="128" cy="194" r="25"/></svg>
 </aside><article aria-live="polite" id="view"></article></section>
@@ -113,17 +113,17 @@ function render(){
   const row=buttons()
   if(ready){
    if(available)button(row,tr('Обновить до ','Update to ')+available,()=>choose('update'),'primary')
-   const newer=cur&&cur.localeCompare('3.3.0','en',{numeric:true})>0
-   if(!newer&&!state.Embedded&&available!=="3.3.0")button(row,tr('Установить 3.3.0','Install 3.3.0'),()=>choose('install'),available?'secondary':'primary')
+   const newer=cur&&cur.localeCompare('3.3.1','en',{numeric:true})>0
+   if(!newer&&!state.Embedded&&available!=="3.3.1")button(row,tr('Установить 3.3.1','Install 3.3.1'),()=>choose('install'),available?'secondary':'primary')
    if(cur)button(row,tr('Проверить настройку','Verify setup'),verify,newer||state.Embedded?'primary':'secondary')
    if(state.Previous)button(row,tr('Вернуться к ','Restore ')+state.Previous,()=>choose('rollback'),'secondary')
   }else button(row,retry,scan,'primary')
   return
  }
  if(phase==='confirm'){
-  const target=action==='rollback'?state.Previous:action==='install'?'3.3.0':available
+  const target=action==='rollback'?state.Previous:action==='install'?'3.3.1':available
   add('h1',(action==='rollback'?tr('Восстановить ','Restore '):tr('Установить ','Install '))+target+'?')
-  add('p',action==='install'&&state.Current==='3.3.0'?tr('Это другая сборка той же версии. Текущая сборка будет сохранена для отката.','This is a different build of the same version. Setup will save your current build for rollback.'):tr('Codex подключит плагин в указанном профиле. Журналы проектов сохранятся.','Codex will enable the plugin in this profile. Project journals are preserved.'))
+  add('p',action==='install'&&state.Current==='3.3.1'?tr('Это другая сборка той же версии. Текущая сборка будет сохранена для отката.','This is a different build of the same version. Setup will save your current build for rollback.'):tr('Codex подключит плагин в указанном профиле. Журналы проектов сохранятся.','Codex will enable the plugin in this profile. Project journals are preserved.'))
   box(tr('Профиль Codex','Codex profile'),state.Home);box(tr('Мастер обновлений','Update manager'),state.Manager)
   add('p',tr('При повторном запуске мастер проверит GitHub. Загрузка обновлений выполняется с вашего согласия.','On reopening, setup checks GitHub. Updates download only with your approval.'),'small')
   const row=buttons();button(row,action==='rollback'?tr('Восстановить','Restore'):tr('Установить','Install'),install,'primary');button(row,tr('Назад','Back'),scan);return

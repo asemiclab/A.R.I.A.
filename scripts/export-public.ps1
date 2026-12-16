@@ -23,9 +23,9 @@ foreach($path in $paths){
     }
 }
 $null=New-Item -ItemType Directory -Path $target
-$out=Join-Path $target 'Source-3.3.0.zip'
+$out=Join-Path $target 'Source-3.3.1.zip'
 git -C $root archive --format=zip --mtime=2000-01-01T00:00:00Z --output=$out $tree
 if($LASTEXITCODE -ne 0){throw 'Source export failed'}
 $hash=(Get-FileHash -LiteralPath $out).Hash.ToLowerInvariant()
-"$hash  Source-3.3.0.zip" | Set-Content -LiteralPath "$out.sha256" -Encoding ascii
+"$hash  Source-3.3.1.zip" | Set-Content -LiteralPath "$out.sha256" -Encoding ascii
 Write-Output $hash

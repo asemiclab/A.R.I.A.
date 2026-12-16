@@ -37,7 +37,7 @@ function button(label){
  assert.ok(b,'missing button '+label);return b.onclick();
 }
 const has=text=>nodes().some(e=>String(e.textContent).includes(text));
-for(const [choice,confirm,op,target,count] of [['Install 3.3.0','Install','install','3.3.0',16],['Update to 3.4.0','Install','update','3.4.0',17],['Restore 3.0.0','Restore','rollback','3.0.0',15]]){
+for(const [choice,confirm,op,target,count] of [['Install 3.3.1','Install','install','3.3.1',16],['Update to 3.4.0','Install','update','3.4.0',17],['Restore 3.0.0','Restore','rollback','3.0.0',15]]){
  version=target;expected=count;inventory={Skills:count,Hooks:3,Trusted:3};
  requests.length=0;
  await button(choice);assert.deepEqual(requests,[]);

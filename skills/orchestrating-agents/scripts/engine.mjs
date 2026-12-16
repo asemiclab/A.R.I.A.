@@ -3,8 +3,8 @@ import {ensure,hash,id,text} from '../../verification-before-completion/scripts/
 import {relative,sep} from 'node:path';
 import {workspaceFiles} from '../../verification-before-completion/scripts/snapshot.mjs';
 import {execute,reviewSeal} from '../../verification-before-completion/scripts/workflow.mjs';
-import {capture,changeTask} from '../../using-aria/scripts/tasks.mjs';
-import {coordinate,checkCompletion} from '../../using-aria/scripts/coordination.mjs';
+import {capture,changeTask,tasks as memoryTasks} from '../../using-aria/scripts/tasks.mjs';
+import {coordinate,checkCompletion,scopePaths} from '../../using-aria/scripts/coordination.mjs';
 import {queue,active,validateTasks,graph} from './planner.mjs';
 import {loadProfile,saveProfile} from './profiles.mjs';
 import {bind,overview} from './team.mjs';
@@ -12,6 +12,7 @@ import {actor,git} from './store.mjs';
 import {registry,patchCSV,config,sha} from './registry.mjs';
 import {observe,metrics,usage} from './observe.mjs';
 
+import {launch} from './launch.mjs';
 import {chatCommand,directory,route,assigned} from './chats.mjs';
 
 const now=()=>new Date().toISOString();
@@ -61,6 +62,7 @@ function begin(c,x){
    }
  }
  for(const t of tasks){
+   if(t.scope?.length)scopePaths(c.root,t.scope);
    ensure(!latest(c.memory.events,t.id),'EXISTING_TASK_USE_NEW_INTERNAL_ID '+t.id);
    for(const role of [t.worker,t.reviewer])if(role)ensure(role!==identity()&&role!=='monitor'&&role!=='manager','RESERVED_ACTOR');
    if(t.worker)id(t.worker);
@@ -117,6 +119,13 @@ function confirm(c,a){
    checkCompletion(c.root,events,dep);
  }
 }
+function canRetry(events,a,record){
+ const p=a.packet;
+ if(!a.actor)return record.revision===p.expectedRevision&&['cancel','checkpoint'].includes(record.action);
+ if(record.revision!==p.expectedRevision+2||record.action!==(a.files?'checkpoint':'cancel'))return false;
+ const claim=events.findLast(e=>e.kind==='task'&&e.id===p.taskId&&e.revision===p.expectedRevision+1);
+ return claim?.action==='start'&&claim.parameters===hash(p.packetDigest);
+}
 function plan(c){
  const {state:s,memory:{events}}=c,r=s.run;
  const verified=[],stale=[],reasons=Object.create(null),busy=active(s).map(a=>item(r,a.packet.taskId));
@@ -127,6 +136,13 @@ function plan(c){
    try{
      const recordedBlock=rows.find(v=>v.id===t.id)?.status==='Заблокировано'&&['blocked','failed'].includes(a?.phase);
      contractCheck(t,r,rows,recordedBlock);
+     // An external writer can take this ID after begin, even on unrelated paths.
+     // A rejected review keeps its checkpoint, cancellation keeps its cancel
+     // record, and a lost pre-ack delivery has written no new revision.
+     const record=latest(events,t.id);
+     if(record&&(!a||a.phase==='failed'&&!canRetry(events,a,record))){
+       reasons[t.id]='MEMORY_ID_BUSY';continue;
+     }
      if(recordedBlock){reasons[t.id]='REGISTRY_BLOCKED';continue;}
      if(a?.phase==='accepted'){
        const d=latest(events,t.id);
@@ -145,8 +161,12 @@ function plan(c){
  // The registry owns the current status. Keep the approved task and policy immutable.
  const statusById=new Map(rows.map(row=>[row.id,row.status]));
  const scheduled=r.registry?r.tasks.map(t=>({...t,status:statusById.get(t.id)})):r.tasks;
+ // External tasks may acquire paths after the team starts. Respect their claims
+ // on every dispatch, including input/write conflicts. ack still checks races.
+ const claims=memoryTasks(events).filter(e=>e.action==='start'&&!busy.some(t=>t.id===e.id))
+   .map(e=>({id:e.id,scope:e.scope,inputs:e.inputs.map(i=>i.path)}));
  const q=queue(scheduled,s.team,{verified:historical,stale,busy,reasons,capacity:r.capacity,
-   reserved:r.attempts.filter(a=>a.phase==='review').map(a=>item(r,a.packet.taskId)),priorities:r.priorities});
+   reserved:[...claims,...r.attempts.filter(a=>a.phase==='review').map(a=>item(r,a.packet.taskId))],priorities:r.priorities});
  return {...q,verified:verified.filter(k=>!q.invalidated.includes(k))};
 }
 function issue(c){
@@ -356,6 +376,7 @@ export async function perform(c,op,x){
    const profile=!saved&&x.saveProfile!==false?saveProfile(team):null;
    return {...overview(s),profile};
  }
+ if(op==='team-start')return launch(c,x,begin,summary);
  if(op==='begin')return begin(c,x);
  if(op==='monitor'){
    const observation=observe(s,Date.now(),x.seen??[]);

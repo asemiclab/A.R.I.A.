@@ -9,7 +9,7 @@ import {transact,discoverProject} from './store.mjs';
 import {perform} from './engine.mjs';
 
 const read=['chat-check','chat-list','chat-inbox','report','monitor','team-show'];
-const write=['chat-open','chat-prepare','chat-bind','chat-reset','chat-review','transfer','team-attach','team-detach','begin','priority','next','ack','progress','availability',
+const write=['team-start','chat-open','chat-prepare','chat-bind','chat-reset','chat-review','transfer','team-attach','team-detach','begin','priority','next','ack','progress','availability',
  'result','attest','accept','sync','pause','stop','resume','heartbeat','revoke','release'];
 const [operation]=process.argv.slice(2);
 let projectId=null;

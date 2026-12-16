@@ -170,7 +170,7 @@ function checkedEvent(entries,name,pin,archiveTip){
   assert.equal(previous,archiveTip,'Different ledger tip');
   assert.ok(['checked','reviewed'].includes(entries.at(-1)[1].event.type),'Unfinished ledger');
  }
- assert.equal(entries[0][1].event.plan.task,'RELEASE-330');
+ assert.equal(entries[0][1].event.plan.task,'RELEASE-331');
  assert.equal(selected?.event.type,'checked');
  assert.equal(selected.hash,pin,'Different original check');
  const event=selected.event;

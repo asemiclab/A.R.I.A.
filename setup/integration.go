@@ -133,7 +133,7 @@ func probeHooks(home string) (Info, error) {
 	}
 	defer func() { in.Close(); cancel(); c.Wait() }()
 	send := json.NewEncoder(in)
-	if e = send.Encode(map[string]any{"method": "initialize", "id": 1, "params": map[string]any{"clientInfo": map[string]string{"name": "aria-setup", "title": "A.R.I.A.", "version": "3.3.0"}, "capabilities": map[string]bool{"experimentalApi": true}}}); e != nil {
+	if e = send.Encode(map[string]any{"method": "initialize", "id": 1, "params": map[string]any{"clientInfo": map[string]string{"name": "aria-setup", "title": "A.R.I.A.", "version": "3.3.1"}, "capabilities": map[string]bool{"experimentalApi": true}}}); e != nil {
 		return info, e
 	}
 	lines := bufio.NewScanner(out)

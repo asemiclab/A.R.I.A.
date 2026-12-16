@@ -1,5 +1,5 @@
 {
-  "task": "ORC330",
+  "task": "ORC331",
   "requirements": [
     {
       "id": "ORC",
@@ -13,6 +13,7 @@
         "skills/orchestrating-agents/scripts/store.mjs",
         "skills/orchestrating-agents/scripts/chats.mjs",
         "skills/orchestrating-agents/scripts/engine.mjs",
+        "skills/orchestrating-agents/scripts/launch.mjs",
         "skills/orchestrating-agents/scripts/observe.mjs",
         "skills/using-aria/scripts/coordination.mjs",
         "skills/verification-before-completion/scripts/workflow.mjs",

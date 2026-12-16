@@ -252,13 +252,14 @@ func saveManager() error {
 	if matchingFiles(src, dest, paths) {
 		return nil
 	}
-	// Replace only the known Windows 3.1.0 and 3.2.0 managers. Preserve custom copies.
+	// Replace only the known Windows 3.1.0, 3.2.0 and 3.3.0 managers. Preserve custom copies.
 	if info, err := os.Lstat(dest); err == nil {
-		if runtime.GOOS == "windows" && info.Mode().IsRegular() && (info.Size() == 8282112 || info.Size() == 8283648 || info.Size() == 8375808) {
+		if runtime.GOOS == "windows" && info.Mode().IsRegular() && (info.Size() == 8282112 || info.Size() == 8283648 || info.Size() == 8375808 || info.Size() == 8402944) {
 			old, err := os.ReadFile(dest)
 			if err == nil && (hash(old) == "9b9b9102ce531dd783f2deb7afb349aaeb3ece9db962de0e786624b1d86e8113" ||
 				hash(old) == "b9917ee04b875aceadf3983eefd204ff2d99b67f17fb44c81c09a914bafad6b4" ||
-				hash(old) == "586291a98c088d4517de8f7f588a120e8fa38bc1cd638a46480e9359f13620eb") {
+				hash(old) == "586291a98c088d4517de8f7f588a120e8fa38bc1cd638a46480e9359f13620eb" ||
+				hash(old) == "da7dbb3a5c907a7d3710d8df352d60a2c0b1a7c2308b382023f5dd2a2dacc95a") {
 				next, err := os.ReadFile(src)
 				if err != nil {
 					return err

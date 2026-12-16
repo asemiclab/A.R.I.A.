@@ -30,7 +30,7 @@ function paths(list) {
   ensure(new Set(list.map(fold)).size===list.length,'Duplicate paths');
   return [...list].sort();
 }
-function scopePaths(root,list) {
+export function scopePaths(root,list) {
   const scope=paths(list);
   for(const [i,path] of scope.entries()) {
     ensure(!scope.slice(0,i).some(p=>touches(p,path)),'Redundant scope: '+path);

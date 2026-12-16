@@ -301,7 +301,7 @@ export function checkFirstTurn(rows,child,pin){
  const items=rows.slice(0,first+1).filter(r=>r.type==='response_item');
  const request=receipt??items.findLast(r=>r.payload.role==='user');
  const source=receipt??items.find(r=>r.payload.role==='developer'&&
-  r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
+  r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.1 / automatic memory.mjs context.'));
  verifyInputs(items,request,source,rows[first],owner,pin);
  // Timestamps can tie. The actual input and matching native receipt
  // must precede every answer, even when both streams use the same tick.
@@ -364,7 +364,7 @@ export function checkFirstTurnControls(rows,child,pin){
    (child?r.payload.type==='function_call_output':r.payload.role==='user'));
  // Alter only embedded execution times. Keep all outer rows and message content intact.
  const source=child?request:rows.slice(0,at).find(r=>r.type==='response_item'&&r.payload.role==='developer'&&
-   r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
+   r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.1 / automatic memory.mjs context.'));
  const lower=[Date.parse(request.timestamp),Math.max(Date.parse(native[0].timestamp),Date.parse(source.timestamp))];
  for(const [i,event] of native.entries()){
    const replace=fields=>rows.map(r=>r===event?{...r,payload:{...r.payload,...fields}}:r);
@@ -392,7 +392,7 @@ export function checkFirstTurnControls(rows,child,pin){
  assert.throws(()=>checkFirstTurn(rows.map(r=>r===request?foreign:r),child,pin),/Foreign model input turn/);
  if(!child){
    const context=rows.slice(0,at).find(r=>r.type==='response_item'&&r.payload.role==='developer'&&
-     r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
+     r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.1 / automatic memory.mjs context.'));
    const shifted=rows.filter(r=>r!==context);
    shifted.splice(shifted.indexOf(native[1])+1,0,{...context,timestamp:native[1].timestamp});
    assert.throws(()=>checkFirstTurn(shifted,false,pin),/Desktop order/,'Accepted native reply before memory');
@@ -427,7 +427,7 @@ export function checkFirstTurnControls(rows,child,pin){
  injected.splice(at,0,extraStatus);
  assert.throws(()=>checkFirstTurn(injected,child,pin),/Unexpected Desktop preamble/,'Accepted status-only instruction');
  const dev=rows.slice(0,at).find(r=>r.type==='response_item'&&r.payload.role==='developer'&&
-   r.payload.type==='message'&&!r.payload.content[0].text.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
+   r.payload.type==='message'&&!r.payload.content[0].text.startsWith('A.R.I.A 3.3.1 / automatic memory.mjs context.'));
  if(dev){
    const edited=structuredClone(dev);
    edited.payload.content[0].text+='\n'+status.text;
