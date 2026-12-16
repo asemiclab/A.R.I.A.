@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,symlinkSync,readFileSync,writeFileSync,mkdirSync,existsSync,rmSync,readdirSync} from 'node:fs';
+import {mkdtempSync,renameSync,symlinkSync,readFileSync,writeFileSync,mkdirSync,existsSync,rmSync,readdirSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync,spawnSync} from 'node:child_process';
@@ -154,6 +154,9 @@ test('AT-07/12 changed input or unclaimed file blocks completion',t=>{
  assert.match(call('result',receipt(p),2,p.worker).message,/STALE/);
  file('spec','initial');file('unexpected','do not delete');
  assert.match(call('result',receipt(p),2,p.worker).message,/DIFF/);
+ call('result',receipt(p,{outcome:'failed',reason:'retry'}),0,p.worker);
+ const retry=call('next').packet;ack(call,retry);
+ assert.equal(call('result',receipt(retry),2,retry.worker).reasonCode,'DIFF_MISMATCH');
 });
 test('AT-09/10/15 observer thresholds, independent read, outage and usage',t=>{
  const {call,attach,begin,cwd}=fixture(t);attach();begin();
@@ -226,6 +229,17 @@ const csvRow=(k,after='')=>k+';implement '+k+';'+after+';T01;example;Запла�
 test('AT-04/13 live CSV block and reassignment invalidate both next and ack',t=>{
  const {call,attach,begin,file,cwd}=fixture(t);attach();
  const csv=csvHeader+csvRow('A');file('tasks.csv',csv);
+ for(const initial of ['Заблокировано','Принято']){
+   const x=fixture(t);
+   x.attach({saveProfile:false});x.file('tasks.csv',csv.replace('Запланировано',initial));
+   x.begin({tasks:[task('A')],registry:{path:join(x.cwd,'tasks.csv')}});
+   x.call('next',{},2);
+   x.file('tasks.csv',csv.replace('implement A','changed contract'));
+   x.call('next',{},2);
+   x.file('tasks.csv',csv);
+   const p=x.call('next').packet;
+   assert.equal(p.taskId,'A');ack(x.call,p);
+ }
  begin({tasks:[task('A')],registry:{path:join(cwd,'tasks.csv')}});
  file('tasks.csv',csv.replace('Запланировано','Заблокировано'));
  call('next',{},2);
@@ -250,7 +264,8 @@ test('AT-11/13 interrupted CSV intent admits explicit no-write reconciliation',t
 });
 test('AT-08/12 actual check, fixture review, reviewer receipt, delegated revocation and changed predecessor',async t=>{
  const {call,attach,begin,file,cwd}=fixture(t);
- const csv=csvHeader+csvRow('A')+csvRow('C','A');file('tasks.csv',csv);
+ const csv=csvHeader.trimEnd()+';Фактический финиш\n'+csvRow('A').trimEnd()+';\n'+csvRow('C','A').trimEnd()+';\n';
+ file('tasks.csv',csv);
  // Local deterministic reviewer for protocol tests only. Not a real independent review.
  const verify=async p=>{
    const k=p.taskId;
@@ -284,9 +299,16 @@ test('AT-08/12 actual check, fixture review, reviewer receipt, delegated revocat
        cases:[{id:c,requirement:'rule',expected:'true',actions:[c]}]}))}));
    await execute(cwd,['plan',k+'.json']);
  }
- attach();begin({tasks:[{...task('A'),internal:true},task('C',['A'])],registry:{path:join(cwd,'tasks.csv')},
+ attach();begin({tasks:[{...task('A'),internal:true},task('C',['A'])],registry:{path:join(cwd,'tasks.csv'),allowWrite:true},
   delegation:{projectId:'demo',by:'lead',reference:'trial',tasks:['A'],expires:'2099-01-01T00:00:00Z'}});
  const a=call('next').packet;ack(call,a);file('out/A','A');finish(call,a);
+ const prior=await verify(a);
+ const unchanged=await execute(cwd,['check','A']);
+ assert.equal(unchanged.digest,prior.digest);
+ assert.equal(unchanged.ready,false);
+ assert.equal(unchanged.status,'needs_review');
+ assert.equal(call('attest',prior,2,a.reviewer).reasonCode,'FRESH_REVIEW_REQUIRED');
+ assert.equal(call('accept',prior,2).reasonCode,'FRESH_REVIEW_REQUIRED');
  const first=await verify(a);call('revoke');
  assert.equal(call('accept',{...first,approval:{by:'lead',decision:'accept',reference:'trial'}},2).reasonCode,'NO_VALID_DELEGATION');
  call('accept',first,2,a.worker);
@@ -309,6 +331,44 @@ test('AT-08/12 actual check, fixture review, reviewer receipt, delegated revocat
  assert.equal(call('accept',next,2).reasonCode,'CHANGED_CONTRACT');
  file('tasks.csv',csv);
  assert.equal(call('accept',next).mode,'complete');
+ // Simulate process death after the last memory event, before the state commit.
+ const journal=join(cwd,'.aria/orchestration');
+ const last=join(journal,readdirSync(journal).filter(p=>p.endsWith('.json')).sort().at(-1));
+ const final=JSON.parse(readFileSync(last)).event;
+ assert.equal(final.kind,'commit');assert.equal(final.operation,'accept');
+ assert.equal(final.state.mode,'complete');
+ renameSync(last,last+'.held');
+ assert.equal(call('report').reasonCode,'RECOVERY_REQUIRED');
+ assert.equal(call('resume',{},2,a.worker).reasonCode,'MANAGER_REQUIRED');
+ assert.equal(call('report').reasonCode,'RECOVERY_REQUIRED');
+ assert.equal(call('resume',{runId:'wrong'},2).reasonCode,'STALE_RUN');
+ assert.equal(call('report').reasonCode,'RECOVERY_REQUIRED');
+ const recovered=call('resume',{runId:final.state.run.id});
+ assert.equal(recovered.reconciled,true);assert.equal(recovered.mode,'complete');
+ assert.equal(recovered.progress.accepted,2);
+ assert.equal(JSON.parse(readFileSync(last)).event.operation,'reconcile');
+ assert.equal(call('resume',{},2).reasonCode,'TEAM_OR_RUN_CLOSED');
+ assert.equal(call('report').progress.accepted,2);
+ // A closed run can still sync its registry. Interrupt before and after the replace.
+ const path=join(cwd,'tasks.csv');
+ for(const applied of [false,true]){
+   const original=readFileSync(path);
+   const request={taskId:'C',apply:true,expectedHash:registry(path).sha256,build:'test',protocol:'fixture'};
+   const sync=call('sync',request);
+   assert.notEqual(sync.after,request.expectedHash);
+   const record=join(journal,readdirSync(journal).filter(p=>p.endsWith('.json')).sort().at(-1));
+   assert.equal(JSON.parse(readFileSync(record)).event.operation,'sync');
+   renameSync(record,record+'.held');
+   if(!applied)file('tasks.csv',original);
+   assert.equal(call('report').reasonCode,'RECOVERY_REQUIRED');
+   const result=call('resume');
+   assert.equal(result.mode,'complete');assert.equal(result.progress.accepted,2);
+   assert.equal(result.reconciled,true);
+   assert.equal(JSON.parse(readFileSync(record)).event.kind,applied?'commit':'abort');
+   assert.equal(registry(path).sha256,applied?sync.after:request.expectedHash);
+   assert.equal(result.tasks.find(t=>t.id==='C').synchronized,applied);
+   assert.equal(call('resume',{},2).reasonCode,'TEAM_OR_RUN_CLOSED');
+ }
  const handoff={decision:'transfer',by:'owner',reference:'fixture'};
  call('transfer',{handoff},2,a.worker);
  assert.equal(call('transfer',{handoff},0,'fresh').mode,'complete');
@@ -334,6 +394,11 @@ test('AT-13 explicit sync requires current preimage, preserves assignments, and 
  const req={taskId:'A',apply:true,expectedHash};
  assert.equal(call('sync',req,2).reasonCode,'REGISTRY_CONFLICT');
  req.expectedHash=registry(path).sha256;
+ // Staging before the first sync cannot become a new authorization either.
+ execFileSync('git',['add','--','tasks.csv'],{cwd});
+ assert.equal(call('sync',req,2).reasonCode,'REGISTRY_INDEX_CHANGED');
+ assert.equal(registry(path).sha256,req.expectedHash);
+ execFileSync('git',['restore','--staged','--','tasks.csv'],{cwd});
  assert.ok(call('sync',req).synchronized);
  assert.ok(call('sync',req).synchronized);
  assert.ok(readFileSync(path,'utf8').includes('note'));
@@ -419,7 +484,19 @@ test('AT-03/13 recheck complete CSV graph, exact assignments and in-project sync
  file('tasks.csv',saved.replace('dev-A','').replace('review-A',''));
  assert.equal(call('report').tasks[0].synchronized,false);
  file('out/A','a');call('result',receipt(a),2,a.worker);
- file('tasks.csv',saved);finish(call,a);
+ file('tasks.csv',saved);
+ const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8'});
+ git('add','--','tasks.csv');
+ assert.equal(readFileSync(path,'utf8'),saved);
+ assert.equal(git('diff','--cached','--name-only').trim(),'tasks.csv');
+ const staged=git('ls-files','--stage','--','tasks.csv');
+ // An idempotent retry must not replace the original authorization.
+ call('sync',{taskId:'A',apply:true,expectedHash:registry(path).sha256});
+ assert.equal(call('result',receipt(a),2,a.worker).reasonCode,'DIFF_MISMATCH');
+ assert.equal(git('ls-files','--stage','--','tasks.csv'),staged);
+ // Restore only the temporary fixture's index, retaining the authorized CSV.
+ git('restore','--staged','--','tasks.csv');
+ finish(call,a);
 });
 test('AT-22 retain sources and missing skills when owner removes a proposed role',t=>{
  const {call,attach}=fixture(t);
@@ -472,4 +549,118 @@ test('AT-07 integration rejects two individually valid incompatible outputs and 
  file('right','v1');
  const repeat=await execute(cwd,['check','pair']);
  assert.notEqual(failed.digest,repeat.digest);assert.equal(repeat.status,'needs_review');
+});
+
+function desktop(t){
+ const f=fixture(t),{call,cwd}=f;
+ f.attach({saveProfile:false});
+ const thread=(id,preview='')=>({kind:'codex',id,hostId:'local',cwd,preview,status:{type:'idle'}});
+ const project={projectId:'desktop-demo',hostId:'local',projectKind:'local',path:cwd};
+ const members=[{id:'dev-A',role:'developer',name:'Разработчик'},{id:'review-A',role:'qa',name:'Тестировщик'}];
+ const open=(extra={},code=0)=>call('chat-open',{project,thread:thread('manager'),members,...extra},code);
+ const prepare=member=>call('chat-prepare',{member});
+ function connect(member){
+   const {create}=prepare(member);
+   const target=thread('chat-'+member,create.prompt);
+   const input={member,thread:target};
+   call('chat-bind',input);
+   return input;
+ }
+ return {...f,members,open,thread,prepare,connect};
+}
+test('visible team: ten named chats and one manager, stable after restart, no implicit replacement',t=>{
+ const {call,open,members,connect,prepare}=desktop(t);
+ for(let i=3;i<=10;i++)members.push({id:'dev'+i,role:'developer',name:'Инженер '+i});
+ const args={members};
+ assert.match(open(args).manager.title,/👑.*Управляющий/);
+ for(const {id} of members){
+   const input=connect(id);
+   call('chat-bind',input);
+   call('chat-check',input);
+   call('chat-check',{...input,thread:{...input.thread,status:{type:'active'}}},2);
+   assert.equal(prepare(id).create,undefined);
+ }
+ const view=open(args);
+ assert.equal(view.members.length,10);
+ assert.equal(new Set(view.members.map(m=>m.title)).size,10);
+ assert.equal(new Set(view.members.map(m=>m.threadId)).size,10);
+ assert.deepEqual(call('chat-list',{projectId:undefined},0,'other').manager,view.manager);
+ call('chat-list',{projectId:'another'},2);
+ call('chat-open',{members:[]},2);
+ assert.equal(call('report').chats.members[9].threadId,'chat-dev10');
+ call('chat-open',{members:[]},2,'other');
+ call('transfer',{handoff:{decision:'transfer',by:'owner',reference:'case'}},2,'chat-dev10');
+ call('team-detach',{expectedRevision:1});
+ assert.equal(call('report').chats,undefined);
+});
+test('visible team: lost creation receipt, wrong host, wrong thread, duplicate and cancelled creation',t=>{
+ const {call,thread,open,prepare}=desktop(t);
+ open({thread:thread('other')},2);
+ open();
+ const member='dev-A',{create}=prepare(member);
+ assert.equal(prepare(member).nextAction,'reconcile-creation');
+ for(const change of [{hostId:'remote'},{id:'manager'},{cwd:tmpdir()},{preview:'other'},{archived:true}]){
+   call('chat-bind',{member,thread:{...thread('w',create.prompt),...change}},2);
+ }
+ call('chat-reset',{member},2);
+ const creationId=call('chat-list').members[0].creationId;
+ call('chat-reset',{member,creationId,confirmedAbsent:true,reference:'checked history'});
+ const newer=prepare(member);
+ call('chat-reset',{member,creationId,confirmedAbsent:true,reference:'old check'},2);
+ assert.notEqual(newer.create.prompt,create.prompt);
+ call('chat-bind',{member,thread:thread('w',create.prompt)},2);
+ call('chat-bind',{member,thread:thread('w',newer.create.prompt)});
+ const q=prepare('review-A');
+ call('chat-bind',{member:'review-A',thread:thread('w',q.create.prompt)},2);
+});
+test('visible team routes packets and reviews to actual threads only, no automatic resend',async t=>{
+ const {call,open,connect,file,cwd,prepare}=desktop(t);
+ file('check.cjs',`const fs=require('node:fs'),e=process.env,c=process.argv[2];
+ const data=fs.readFileSync('out/A','utf8');
+ const actual=String(c==='ok'?data==='result':data!=='bad');
+ fs.writeFileSync(e.ARIA_PROJECT_REPORT_PATH,JSON.stringify({schema_version:1,
+ verification_id:e.ARIA_PROJECT_VERIFICATION_ID,candidate_digest:e.ARIA_PROJECT_CANDIDATE_DIGEST,
+ cases:[{id:c,actual,status:'passed',actions:[c]}]}));`);
+ file('A.json',JSON.stringify({task:'A',requirements:[{id:'rule',expected:'result',files:['out/A']}],
+   checks:['ok','failure'].map(c=>({id:c,argv:['node','check.cjs',c],files:['check.cjs'],
+     cases:[{id:c,requirement:'rule',expected:'true',actions:[c]}]}))}));
+ await execute(cwd,['plan','A.json']);
+ open();call('begin',{goal:'demo',tasks:[task('A')]});
+ call('next',{},2);
+ connect('dev-A');connect('review-A');
+ const {packet:p,delivery}=call('next');
+ assert.equal(delivery.threadId,'chat-dev-A');
+ assert.ok(delivery.prompt.includes(p.dispatchId));
+ call('next',{},2);
+ assert.equal(call('report').tasks[0].phase,'issuing');
+ call('ack',ref(p),2,p.worker);
+ assert.deepEqual(call('chat-inbox',{},0,'chat-dev-A').packets,[p]);
+ call('ack',ref(p),0,'chat-dev-A');
+ call('progress',{...ref(p),evidence:'spec read'},0,'chat-dev-A');
+ assert.equal(call('report').chats.members[0].phase,'running');
+ call('chat-reset',{member:p.worker,creationId:call('chat-list').members[0].creationId,confirmedAbsent:true,reference:'missing'},2);
+ file('out/A','result');
+ call('result',receipt(p),0,'chat-dev-A');
+ const review=call('chat-review',ref(p));
+ assert.equal(review.delivery.threadId,'chat-review-A');
+ call('chat-review',ref(p),2);
+ assert.equal(call('chat-inbox',{},0,'chat-review-A').packets[0].taskId,'A');
+ assert.equal(call('attest',ref(p),2,p.reviewer).reasonCode,'INDEPENDENT_REVIEWER_REQUIRED');
+ // Protocol fixture only. Changing accepted evidence must invalidate both chat titles.
+ assert.equal((await execute(cwd,['check','A'])).status,'needs_review');
+ const reviewed=await execute(cwd,['review','A','codex'],async (_,packet)=>({
+   digest:packet.digest,assessments:[{id:'rule',implementation:true,adequate:true,reason:'synthetic protocol fixture'}],
+   findings:[],resolutions:[]}));
+ const accepted={...ref(p),digest:reviewed.digest,reviewer:p.reviewer,reference:'fixture',
+   approval:{decision:'accept',by:'owner',reference:'fixture'}};
+ call('attest',accepted,0,'chat-review-A');
+ call('accept',accepted);
+ assert.equal(call('chat-list').members[0].phase,'accepted');
+ file('out/A','bad');
+ const report=call('report');
+ assert.equal(report.tasks[0].phase,'stale');
+ assert.deepEqual(call('chat-list',{},0,'other').members,report.chats.members);
+ assert.equal(prepare('dev-A').member.phase,'stale');
+ assert.equal(call('chat-inbox',{},0,'chat-review-A').mode,'stale');
+ assert.ok(report.chats.members.every(m=>m.phase==='stale'&&m.title.startsWith('🟠')));
 });

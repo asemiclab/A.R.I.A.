@@ -153,7 +153,7 @@ export function deliveryCutoff(measured,home,children,receiptHash){
 
 // Read each event once, including all successors of the challenge. A second
 // anchor comes from the operator's original check receipt, outside this read.
-function checkedEvent(entries,name,pin){
+function checkedEvent(entries,name,pin,archiveTip){
  let previous=null,selected;
  for(const [index,[file,record]] of entries.entries()){
   assert.equal(file,String(index+1).padStart(8,'0')+'.json','Ledger gap');
@@ -162,8 +162,15 @@ function checkedEvent(entries,name,pin){
   previous=record.hash;
   if(file===name)selected=record;
  }
- assert.equal(entries.at(-1)?.[1].event.type,'checking','Missing current check');
- assert.equal(entries[0][1].event.plan.task,'RELEASE-320');
+ if(archiveTip===undefined){
+  assert.equal(entries.at(-1)?.[1].event.type,'checking','Missing current check');
+ }else{
+  // Closed ledgers are for offline audit only. Never synthesize a checking event.
+  assert.match(archiveTip,/^[a-f0-9]{64}$/);
+  assert.equal(previous,archiveTip,'Different ledger tip');
+  assert.ok(['checked','reviewed'].includes(entries.at(-1)[1].event.type),'Unfinished ledger');
+ }
+ assert.equal(entries[0][1].event.plan.task,'RELEASE-330');
  assert.equal(selected?.event.type,'checked');
  assert.equal(selected.hash,pin,'Different original check');
  const event=selected.event;
@@ -173,6 +180,13 @@ function checkedEvent(entries,name,pin){
  return event;
 }
 export function originalCheck(dir,name,pin){
+ return checkChain(dir,name,pin);
+}
+export function archivedCheck(dir,name,pin,tip){
+ assert.match(tip,/^[a-f0-9]{64}$/);
+ return checkChain(dir,name,pin,tip);
+}
+function checkChain(dir,name,pin,tip){
  assert.match(name,/^\d{8}\.json$/);
  assert.match(pin,/^[a-f0-9]{64}$/);
  const entries=readdirSync(dir).filter(f=>f.endsWith('.json')).sort().map(file=>{
@@ -180,15 +194,21 @@ export function originalCheck(dir,name,pin){
   assert.ok(lstatSync(path).isFile());
   return [file,JSON.parse(readFileSync(path,'utf8'))];
  });
- const result=checkedEvent(entries,name,pin);
+ const verify=(rows,anchor)=>checkedEvent(rows,name,anchor,tip);
+ const result=verify(entries,pin);
+ if(tip!==undefined){
+  assert.throws(()=>checkedEvent(entries,name,pin),/Missing current check/);
+  const wrong=(tip[0]==='0'?'1':'0')+tip.slice(1);
+  assert.throws(()=>checkedEvent(entries,name,pin,wrong),/Different ledger tip/);
+ }
  // Check the verifier itself on isolated in-memory copies of actual evidence.
  const copy=structuredClone(entries);
  const changed=copy.find(([file])=>file===name)[1];
  changed.event.measurements[1].finished='2099-01-01T00:00:00Z';
- assert.throws(()=>checkedEvent(copy,name,pin),/Modified ledger event/);
+ assert.throws(()=>verify(copy,pin),/Modified ledger event/);
  changed.hash=hash(changed.event);
- assert.throws(()=>checkedEvent(copy,name,pin),/Broken ledger link/);
- assert.throws(()=>checkedEvent(entries,name,'wrong'),/Different original check/);
+ assert.throws(()=>verify(copy,pin),/Broken ledger link|Different ledger tip/);
+ assert.throws(()=>verify(entries,'wrong'),/Different original check/);
  return result;
 }
 

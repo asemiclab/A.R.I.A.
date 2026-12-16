@@ -1,4 +1,4 @@
-# A.R.I.A. 3.2.0 · Установка
+# A.R.I.A. 3.3.0 · Установка
 
 Сверьте SHA-256 с SHA256SUMS.txt из папки Installers. Профили команд хранятся в a.r.i.a._skills внутри CODEX_HOME.
 
@@ -31,7 +31,7 @@ codex plugin list
 
 ```powershell
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.2.0'
+$plugin = Join-Path $codexHome 'plugins/cache/aria-dev/aria/3.3.0'
 node "$plugin/skills/using-aria/scripts/memory.mjs" context
 node "$plugin/skills/verification-before-completion/scripts/acceptance.mjs" --help
 ```

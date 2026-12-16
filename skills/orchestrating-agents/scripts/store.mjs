@@ -7,6 +7,7 @@ import {ensure,hash,id} from '../../verification-before-completion/scripts/contr
 import {readJournal,appendEvent} from '../../using-aria/scripts/memory-store.mjs';
 import {identify} from '../../using-aria/scripts/actor.mjs';
 import {registry,writeCSV} from './registry.mjs';
+import {workspaceFiles} from '../../verification-before-completion/scripts/snapshot.mjs';
 
 export const root=realpathSync.native('.');
 export function git(...args){
@@ -38,6 +39,15 @@ function regular(path){
  return readFileSync(path,'utf8');
 }
 const name=n=>String(n).padStart(8,'0')+'.json';
+// Bind the exception to the actual synchronized bytes and the original index.
+function sealCSV(state,csv){
+ const reg=state.run?.registry,baseline=reg?.baseline;
+ if(!baseline)return;
+ const entry=workspaceFiles(root).get(baseline.path);
+ if(entry&&entry.index===baseline.index&&entry.digest===csv.after){
+   reg.authorizedChange={path:baseline.path,change:entry.change};
+ }
+}
 function journal(dir,projectId){
  let seq=0,previous=null,transaction=null;
  const initial={projectId,root,revision:0,versions:{},team:null,digest:null,run:null,mode:'idle'};
@@ -80,6 +90,7 @@ function journal(dir,projectId){
        save('abort','preserve-external-edit',{observedHash:current});return;
      }
      applied=current===x.csv.after;
+     if(applied)sealCSV(x.state,x.csv);
    }else{
      const events=readJournal(root).events;
      applied=hash(events[x.position]??null)===x.eventHash;
@@ -88,8 +99,14 @@ function journal(dir,projectId){
  }
  return {get state(){return state;},get pending(){return transaction;},get seq(){return seq;},save,recover};
 }
+export function discoverProject(){
+ checkRoot();
+ const dir=folder(false);
+ if(!dir||!lstatSync(join(dir,name(1)),{throwIfNoEntry:false}))return null;
+ return id(JSON.parse(regular(join(dir,name(1)))).event.projectId);
+}
 function authorize(state,op,input){
- if(['report','monitor','team-show'].includes(op))return;
+ if(['chat-check','chat-list','chat-inbox','report','monitor','team-show'].includes(op))return;
  if(['ack','progress','result','attest'].includes(op)){
    const who=actor(),m=state.manager;
    ensure(m&&!(who.threadId&&who.threadId===m.threadId)&&!(who.sessionId&&who.sessionId===m.sessionId),'SEPARATE_SESSION_REQUIRED');
@@ -103,6 +120,7 @@ function authorize(state,op,input){
  }
  if(hash(who)===hash(state.manager))return;
  const r=state.run,approval=input.handoff;
+ if(state.chats)ensure(who.threadId&&!state.chats.members.some(m=>m.threadId===who.threadId),'INDEPENDENT_MANAGER_REQUIRED');
  ensure(['resume','begin','team-attach','team-detach','release','transfer'].includes(op)&&approval?.decision==='transfer'
    &&approval.by===(r?.owner??'owner')&&typeof approval.reference==='string'&&approval.reference.trim()
    &&!r?.tasks.some(t=>[t.worker,t.reviewer].includes(key))
@@ -118,6 +136,7 @@ export async function transact(operation,input,write,perform){
  if(write)writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600});
  try{
    const log=journal(dir,projectId);
+   let reconciled=false;
    if(log.pending){
      if(!write&&['monitor','report'].includes(operation)){
        const csv=log.pending.csv;
@@ -126,13 +145,17 @@ export async function transact(operation,input,write,perform){
      }
      ensure(write&&operation==='resume','RECOVERY_REQUIRED');
      authorize(structuredClone(log.state),operation,input);
+     if(input.runId)ensure(input.runId===log.pending.state.run?.id,'STALE_RUN');
+     const sync=!!log.pending.csv;
      log.recover(input);
-     if(input.discardPendingSync===true)return {mode:log.state.mode,nextAction:'report',reconciled:true};
+     // Both commit and abort resolve the pending intent. Exceptions still block recovery.
+     reconciled=true;
+     if(sync&&input.discardPendingSync===true)return {mode:log.state.mode,nextAction:'report',reconciled:true};
    }
    const state=structuredClone(log.state),memory=readJournal(root);
    if(operation==='transfer')ensure(state.manager&&input.handoff,'HANDOFF_REQUIRED');
    authorize(state,operation,input);
-   const context={state,memory,root,seq:log.seq};
+   const context={state,memory,root,seq:log.seq,reconciled};
    const response=await perform(context);
    if(!write)return response;
    const {event,csv}=context;
@@ -141,7 +164,7 @@ export async function transact(operation,input,write,perform){
        {csv:{path:csv.path,before:csv.before,after:csv.after},state};
      log.save('intent',operation,{transaction});
      if(event)appendEvent(root,memory,event,event.action);
-     else writeCSV(dir,csv.path,csv.before,csv.content);
+     else {writeCSV(dir,csv.path,csv.before,csv.content);sealCSV(state,csv);}
    }
    if(event||csv||hash(state)!==hash(log.state))log.save('commit',operation,{state});
    return response;

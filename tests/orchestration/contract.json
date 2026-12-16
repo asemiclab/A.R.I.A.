@@ -1,5 +1,5 @@
 {
-  "task": "ORC320",
+  "task": "ORC330",
   "requirements": [
     {
       "id": "ORC",
@@ -11,6 +11,7 @@
         "skills/orchestrating-agents/scripts/planner.mjs",
         "skills/orchestrating-agents/scripts/registry.mjs",
         "skills/orchestrating-agents/scripts/store.mjs",
+        "skills/orchestrating-agents/scripts/chats.mjs",
         "skills/orchestrating-agents/scripts/engine.mjs",
         "skills/orchestrating-agents/scripts/observe.mjs",
         "skills/using-aria/scripts/coordination.mjs",
@@ -26,7 +27,9 @@
         "skills/orchestrating-agents/commands.md",
         "skills/orchestrating-agents/contracts.schema.json",
         "tests/orchestration/trial.mjs",
-        "tests/orchestration/watch.mjs"
+        "tests/orchestration/watch.mjs",
+        "tests/orchestration/live-proof.mjs",
+        "tests/memory/delegation-evidence.mjs"
       ],
       "manual": "Record live AT-01 and AT-10 evidence against the candidate."
     }

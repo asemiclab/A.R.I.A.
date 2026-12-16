@@ -2,14 +2,13 @@ import {portable,prepare,build,win,mac,sha,root,output} from './build.mjs'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {join,resolve} from 'node:path'
-import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {inflateRawSync,crc32} from 'node:zlib'
 const work=prepare()
-const env={...process.env,ARIA_SETUP_LEGACY:process.env.ARIA_SETUP_LEGACY||resolve(root,'../../Installers/releases/3.0.0/aria-3.0.0.zip'),ARIA_SETUP_ORIGINAL:process.env.ARIA_SETUP_ORIGINAL||resolve(root,'../../../1.release/3.1.0/Installers/aria-3.1.0.zip'),ARIA_SETUP_RC6:process.env.ARIA_SETUP_RC6||resolve(root,'../../Installers/releases/3.1.0-rc.6/aria-3.1.0.zip')}
+const env={...process.env,ARIA_SETUP_STABLE:process.env.ARIA_SETUP_STABLE||resolve(root,'../../../1.release/3.2.0/Installers/aria-3.2.0.zip'),ARIA_SETUP_LEGACY:process.env.ARIA_SETUP_LEGACY||resolve(root,'../../Installers/releases/3.0.0/aria-3.0.0.zip'),ARIA_SETUP_ORIGINAL:process.env.ARIA_SETUP_ORIGINAL||resolve(root,'../../../1.release/3.1.0/Installers/aria-3.1.0.zip'),ARIA_SETUP_RC6:process.env.ARIA_SETUP_RC6||resolve(root,'../../Installers/releases/3.1.0-rc.6/aria-3.1.0.zip')}
 assert.equal(sha(readFileSync(env.ARIA_SETUP_LEGACY)),'085fcb9d3a4d6f88e2e81659e66fdfec80908afc9574bc2373f4a63fa978bf6d')
 const payload=readFileSync(join(work,'payload.zip'))
-assert.equal(sha(payload),'aedba413f0956314590bac825fe2fb74da4e46fc0f07921fe9b75dee2fd1c22f')
+assert.equal(sha(payload),'ce13b1e30c50214837d68377a94e50bc39579aaa9d8b49c53ff561769d21ef6d')
 assert.equal(sha(readFileSync(env.ARIA_SETUP_ORIGINAL)),'ac1c1323e1bd0548d0d8261e514fae9c6e1578ca9b747222bfbdd1cf08929278')
 function verifyMac(z){
  const end=z.length-22
@@ -55,7 +54,7 @@ function verifyMac(z){
  }
 }
 try{
- new Script(readFileSync(join(work,'index.html'),'utf8').split('<script>')[1].split('</script>')[0])
+ execFileSync(process.execPath,['setup/wizard-test.mjs'],{cwd:root,env,stdio:'inherit'})
  execFileSync('go',['test','-count=1','-v','.'],{cwd:work,env,stdio:'inherit'})
  build(work)
  const exe=readFileSync(join(output,win)),z=readFileSync(join(output,mac))

@@ -105,12 +105,34 @@ func activate(home string, p bundle) error {
 	}
 	return compareDir(cache(home, p.Version), p.Files)
 }
-func apply(home string, p bundle) error {
+func apply(home string, p bundle, expected plugin, rollbackID string) error {
+	return applyWithActivation(home, p, expected, rollbackID, activate)
+}
+func applyWithActivation(home string, p bundle, expected plugin, rollbackID string, activateTarget func(string, bundle) error) error {
 	if !filepath.IsAbs(home) {
 		return fmt.Errorf("CODEX_HOME must be absolute")
 	}
 	if e := os.MkdirAll(base(home), 0700); e != nil {
 		return e
+	}
+	lock := filepath.Join(base(home), ".install-lock")
+	if e := os.Mkdir(lock, 0700); e != nil {
+		return fmt.Errorf("installation locked: %w", e)
+	}
+	defer os.Remove(lock)
+	// Another wizard may have committed while this one was downloading.
+	before, e := installed(home)
+	if e != nil {
+		return e
+	}
+	if before != expected {
+		return fmt.Errorf("profile changed")
+	}
+	if rollbackID != "" {
+		backup, err := previous(home)
+		if err != nil || key(backup) != rollbackID || key(p) != rollbackID {
+			return fmt.Errorf("backup changed")
+		}
 	}
 	// Shared across versions. Never stage, replace or remove user teams.
 	library := filepath.Join(home, "a.r.i.a._skills")
@@ -119,15 +141,6 @@ func apply(home string, p bundle) error {
 	}
 	if info, err := os.Lstat(library); err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return fmt.Errorf("invalid team library at %s", library)
-	}
-	lock := filepath.Join(base(home), ".install-lock")
-	if e := os.Mkdir(lock, 0700); e != nil {
-		return fmt.Errorf("installation locked: %w", e)
-	}
-	defer os.Remove(lock)
-	before, e := installed(home)
-	if e != nil {
-		return e
 	}
 	if e = stage(home, p); e != nil {
 		return e
@@ -150,12 +163,14 @@ func apply(home string, p bundle) error {
 		if e = stage(home, old); e != nil {
 			return e
 		}
-		if e = atomicFile(filepath.Join(base(home), "previous"), []byte(key(old)), 0600); e != nil {
-			return e
-		}
 	}
 	if e = removeCurrent(home, before); e == nil {
-		e = activate(home, p)
+		e = activateTarget(home, p)
+	}
+	// Commit the rollback selection only after successful activation. A failed
+	// pointer write follows the same recovery path as a failed activation.
+	if e == nil && old.Version != "" {
+		e = atomicFile(filepath.Join(base(home), "previous"), []byte(key(old)), 0600)
 	}
 	if e == nil {
 		return nil
@@ -237,12 +252,13 @@ func saveManager() error {
 	if matchingFiles(src, dest, paths) {
 		return nil
 	}
-	// Replace only the known Windows 3.1.0 managers. Preserve custom copies.
+	// Replace only the known Windows 3.1.0 and 3.2.0 managers. Preserve custom copies.
 	if info, err := os.Lstat(dest); err == nil {
-		if runtime.GOOS == "windows" && info.Mode().IsRegular() && (info.Size() == 8282112 || info.Size() == 8283648) {
+		if runtime.GOOS == "windows" && info.Mode().IsRegular() && (info.Size() == 8282112 || info.Size() == 8283648 || info.Size() == 8375808) {
 			old, err := os.ReadFile(dest)
 			if err == nil && (hash(old) == "9b9b9102ce531dd783f2deb7afb349aaeb3ece9db962de0e786624b1d86e8113" ||
-				hash(old) == "b9917ee04b875aceadf3983eefd204ff2d99b67f17fb44c81c09a914bafad6b4") {
+				hash(old) == "b9917ee04b875aceadf3983eefd204ff2d99b67f17fb44c81c09a914bafad6b4" ||
+				hash(old) == "586291a98c088d4517de8f7f588a120e8fa38bc1cd638a46480e9359f13620eb") {
 				next, err := os.ReadFile(src)
 				if err != nil {
 					return err

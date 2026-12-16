@@ -4,6 +4,7 @@ import {writeFileSync,mkdirSync,readFileSync,realpathSync,lstatSync} from 'node:
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
+import {runtime} from './live-proof.mjs';
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const label=process.env.ARIA_TRIAL??'trial';
 assert.match(label,/^trial(?:-[0-9]+)?$/);
@@ -55,9 +56,11 @@ if(env.ARIA_PROJECT_REPORT_PATH)writeFileSync(env.ARIA_PROJECT_REPORT_PATH,JSON.
  run('team-attach',{saveProfile:false,expectedRevision:0,team:{schemaVersion:1,teamId:'trial',teamVersion:'1.0.0',libraryVersion:'1.0.0',
    roles:['manager','monitor','developer','qa'],specializations:[]}});
  run('begin',{goal:'AT-01 isolated fixture',tasks,capacity:2,owner:'fixture-owner'});
+ save('.aria/runtime.json',JSON.stringify(runtime()));
  issue();issue();
 }else{
  assert.ok(lstatSync(dir).isDirectory());
+ assert.equal(JSON.parse(readFileSync(join(dir,'.aria/runtime.json'))),runtime());
  if(action==='issue')issue();
  else if(['report','monitor'].includes(action))console.log(JSON.stringify(run(action),null,2));
  else{

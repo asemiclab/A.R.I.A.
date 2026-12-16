@@ -4,11 +4,21 @@
 
 # A.R.I.A. for Codex
 
-**[Download A.R.I.A. 3.2.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.2.0)** · [Install](INSTALL.md) · [Agent orchestration](skills/orchestrating-agents/SKILL.md)
+**[Download A.R.I.A. 3.3.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.0)** · [Install](INSTALL.md) · [Agent orchestration](skills/orchestrating-agents/SKILL.md)
 
-**Give Codex one goal and coordinate the team from one chat.** A.R.I.A. helps you choose the right roles, assign independent work in parallel and check how the changes work together. One report shows what passed review, what's waiting and where you need to make a decision.
+**One chat for decisions. A named chat for each agent.** In a local Codex Desktop project, look for **👑 A.R.I.A. | Управляющий** to set priorities. Open an agent’s chat to see its assignment, follow the work or ask how it reached a result.
 
-## What's new in A.R.I.A. 3.2.0
+## What changes in 3.3.0
+
+- **Find your team.** Ask “Show agent chats” for the manager, each participant and the last observed task status. The manager refreshes titles when it checks in.
+- **Keep the conversation together.** Follow-up assignments go to the same chat by ID. If delivery is interrupted, the manager checks for an existing chat before trying again.
+- **Recover after an interruption.** A completed run stays closed when A.R.I.A. recovers the last acceptance or reconciles a CSV update.
+
+## Try it in a project
+
+Ask “Make this the manager chat. Create separate chats for a developer and a reviewer. Show me where to write.” Confirm the team and authorize the chat actions. This requires the chat management tools in Codex Desktop. Team profiles stay local.
+
+## Team capabilities
 
 | Capability | What you gain |
 |---|---|
@@ -58,7 +68,7 @@ The demo creates a temporary repository. It finds a single error among 500,000 s
 
 ## Try the plugin
 
-[Download 3.2.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.2.0) · Windows x64 · macOS 13+ Universal · ZIP
+[Download 3.3.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.0) · Windows x64 · macOS 13+ Universal · ZIP
 
 Installation, upgrade and rollback were tested on Windows. The Mac build passed structural checks only. Installers are unsigned. Verify your download against SHA256SUMS.txt.
 

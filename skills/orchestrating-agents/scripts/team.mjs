@@ -67,6 +67,7 @@ export function bind(state,input,detach,active){
  if(active.length){
    state.pending={team};state.mode='paused';return;
  }
+ delete state.chats;
  state.analysis=null;
  if(team&&input.documents){
    const {sources,gaps}=propose(state.projectId,input.documents);

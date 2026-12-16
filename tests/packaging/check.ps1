@@ -8,13 +8,13 @@ $target=New-Item -ItemType Directory -Path $folder
 $build=Join-Path $root 'scripts/package-local.ps1'
 & $build -OutputDirectory $target.FullName
 & $build -OutputDirectory "$folder/repeat"
-$zip=Get-Item "$folder/aria-3.2.0.zip"
+$zip=Get-Item "$folder/aria-3.3.0.zip"
 $hash=(Get-FileHash $zip).Hash
 if((Get-FileHash "$folder/repeat/$($zip.Name)").Hash -ne $hash){throw 'Packages differ'}
 if([IO.File]::ReadAllText("$zip.sha256") -cne "$($hash.ToLowerInvariant())  $($zip.Name)`n"){throw 'Wrong checksum sidecar'}
 $expected=@('package.json')+@(Get-Content "$root/scripts/local-package-files.txt")
 $declared=[string[]]($expected+@('SHA256SUMS'))
-if($declared.Count -ne 56){throw 'Wrong inventory size'}
+if($declared.Count -ne 57){throw 'Wrong inventory size'}
 [Array]::Sort($declared,[StringComparer]::Ordinal)
 function Assert-AriaZipMembers([IO.Compression.ZipArchive]$Archive) {
  $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -84,6 +84,6 @@ foreach($name in 'LICENSE','NOTICE','README.md','assets/mark.svg'){if($name -cno
 if((Get-FileHash "$dir/LICENSE").Hash -ne 'CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30'){throw 'License'}
 foreach($cmd in 'skills/using-aria/scripts/memory.mjs','skills/verification-before-completion/scripts/acceptance.mjs'){
  $help=node "$dir/$cmd" --help
- if($LASTEXITCODE -or !($help -match '3\.2\.0')){throw $cmd}
+ if($LASTEXITCODE -or !($help -match '3\.3\.0')){throw $cmd}
 }
 "PASS $($files.Count) entries, $($listed.Count) hashes, $($zip.Length) bytes"

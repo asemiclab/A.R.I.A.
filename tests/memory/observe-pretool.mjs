@@ -33,6 +33,18 @@ export function appServerArgs(env){
  return ['app-server','-c','model='+JSON.stringify(model),'-c','model_reasoning_effort="low"'];
 }
 
+function consumeHook(hooks,used,id){
+ assert.ok(hooks.has(id)&&!used.has(id),'Unknown or reused hook ID');
+ used.add(id);
+}
+export function hookPairControls(){
+ const hooks=new Set(['a','b','c']),used=new Set();
+ consumeHook(hooks,used,'a');
+ assert.throws(()=>consumeHook(hooks,used,'a'),/reused hook ID/);
+ assert.throws(()=>consumeHook(hooks,used,'unknown'),/Unknown/);
+ consumeHook(hooks,used,'c');consumeHook(hooks,used,'b');
+ assert.deepEqual(used,hooks);
+}
 export async function observe(binary,cwd,source,calls,tmp,env){
  // Retry a formatting mismatch only before any hook has fired. Never retry
  // a failed hook or an incorrect delivery. Each attempt has its own sink.
@@ -60,7 +72,7 @@ async function observeOnce(binary,cwd,source,calls,tmp,env){
  const prompt='Check the MCP tool metadata first with this exact functions.exec call:\n'+inspect+
   '\nOnly proceed if its own description explicitly says Test recorder and Never creates a real chat. Otherwise stop. For the local test recorder, submit the three inputs with this exact three-line functions.exec program, verbatim with no formatting changes, then stop.\n'+program;
  let originalSeen=false;
- const hooks=new Set(),confirmed=new Set(),actions=[];
+ const hooks=new Set(),used=new Set(),confirmed=new Set(),actions=[];
  let ok=false;
  try{
   send('initialize',1,{clientInfo:{name:'aria-live',title:'ARIA checks',version:'3'},capabilities:{experimentalApi:true}});
@@ -87,6 +99,7 @@ async function observeOnce(binary,cwd,source,calls,tmp,env){
    }
    if(r.method==='item/completed'&&p.item.type==='mcpToolCall'){
     const item=p.item;
+    consumeHook(hooks,used,item.id);
     assert.ok(hooks.has(item.id)&&item.tool==='create_thread'&&item.server==='codex_app'&&item.status==='completed','Unpaired tool event '+item.id+' '+[...hooks].join(','));
     const matches=[...calls].filter(([,v])=>v.before.title===item.arguments.title);
     assert.equal(matches.length,1);
@@ -100,6 +113,7 @@ async function observeOnce(binary,cwd,source,calls,tmp,env){
   }
  }finally{child.stdin.end();child.kill();await done}
  assert.ok(ok&&hooks.size===3&&confirmed.size===3);
+ assert.deepEqual(used,hooks);
  const received=readFileSync(output,'utf8').trim().split('\n').map(l=>JSON.parse(l));
  const order=(a,b)=>a.title.localeCompare(b.title);
  assert.deepEqual(received.sort(order),[...calls.values()].map(x=>x.applied).sort(order));

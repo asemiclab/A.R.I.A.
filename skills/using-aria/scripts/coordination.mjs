@@ -103,12 +103,14 @@ function start(s,data) {
 
 function scopeReport(s,task,exceptions) {
   ensure(task?.action==='start','No active claim');
-  const before=new Map(task.baseline);
+  // Retries must not turn a previous out-of-scope edit into an authorized baseline.
+  const first=exceptions?.firstClaim??task;
+  const before=new Map(first.baseline);
   const after=s.files();
   const inside=[],outside=[],parallel=[];
   // Peer scopes are reported separately. Paths cannot prove which process wrote them.
-  const since=s.events.slice(s.events.indexOf(task)+1).filter(e=>e.kind==='task' && e.action==='start');
-  const activeAtStart=pending(s.events.slice(0,s.events.indexOf(task)));
+  const since=s.events.slice(s.events.indexOf(first)+1).filter(e=>e.kind==='task' && e.action==='start');
+  const activeAtStart=pending(s.events.slice(0,s.events.indexOf(first)));
   const peers=[];
   for(const claim of [...activeAtStart,...since]) {
     if(claim.id===task.id) continue;
@@ -121,16 +123,13 @@ function scopeReport(s,task,exceptions) {
   }
   // Replay every reservation in journal order. The end of one must match
   // the start of the next. Include verified additions subsequently deleted.
-  // A retry inherits the unfinished outputs of the first claim. Peer accounting
-  // still starts at the most recent reservation, only own outputs accumulate.
-  const baseline=exceptions?.firstClaim ? new Map(exceptions.firstClaim.baseline) : before;
-  const paths=new Set([...baseline.keys(),...before.keys(),...after.keys()]);
+  const paths=new Set([...before.keys(),...after.keys()]);
   for(const peer of peers) if(peer.final) for(const path of peer.final.keys()) paths.add(path);
   for(const path of [...paths].sort()) {
     const observed=after.get(path)?.change;
     const original=before.get(path);
     if(includes(task.scope,path)) {
-      if(baseline.get(path)!==observed) inside.push(path);
+      if(original!==observed) inside.push(path);
       continue;
     }
     let expected=original, continuous=true;

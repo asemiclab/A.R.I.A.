@@ -16,13 +16,18 @@ const create=r=>r.type==='event_msg'&&r.payload.type==='item_completed'&&
 const only=(rows,msg)=>{assert.equal(rows.length,1,msg);return rows[0]};
 const sha=s=>createHash('sha256').update(s).digest('hex');
 
+export function exactRoots(roots){
+ assert.ok(Array.isArray(roots)&&roots.length===folders.length&&new Set(roots).size===folders.length,'Expected exactly three distinct test roots');
+ return roots;
+}
 export function boundScope(home,base,env){
  const path=join(home,'aria-projects',sha(base)+'.json');
  assert.ok(lstatSync(path).isFile()&&realpathSync(path)===path);
  const data=JSON.parse(readFileSync(path,'utf8'));
  assert.equal(data.workspace,base);
  assert.match(data.projectId,/^[a-f0-9-]{36}$/);
- const roots=folders.map(name=>only(data.roots.map(root=>{
+ const inventory=exactRoots(data.roots);
+ const roots=folders.map(name=>only(inventory.map(root=>{
    assert.equal(realpathSync(root),root);
    return relative(base,root).split(sep).join('/');
  }).filter(p=>new RegExp('^\\.acceptance-work/'+name+'-[a-f0-9]+$').test(p)),'Need one bound fixture per scenario'));
@@ -296,7 +301,7 @@ export function checkFirstTurn(rows,child,pin){
  const items=rows.slice(0,first+1).filter(r=>r.type==='response_item');
  const request=receipt??items.findLast(r=>r.payload.role==='user');
  const source=receipt??items.find(r=>r.payload.role==='developer'&&
-  r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.2.0 / automatic memory.mjs context.'));
+  r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
  verifyInputs(items,request,source,rows[first],owner,pin);
  // Timestamps can tie. The actual input and matching native receipt
  // must precede every answer, even when both streams use the same tick.
@@ -320,6 +325,30 @@ export function checkFirstTurn(rows,child,pin){
    (r.type==='event_msg'&&['FunctionCallOutput','UserMessage','AgentMessage'].includes(r.payload.item?.type)));
  withinChallenge(Date.parse(rows[0].timestamp),Date.parse(rows[first].timestamp),
    rows[0],...timeline,rows[first]);
+ // A completion row can arrive after memory even when generation began earlier.
+ // Check embedded intervals independently of the already ordered outer rows.
+ const readyAt=Math.max(Date.parse(earlier[delivered].timestamp),Date.parse(source.timestamp));
+ const starts=new Map();
+ for(const event of timeline){
+   if(event.type!=='event_msg')continue;
+   const p=event.payload,answer=p.item.type==='AgentMessage';
+   const lower=answer?readyAt:Date.parse(request.timestamp);
+   const upper=Date.parse(event.timestamp);
+   const start=p.started_at_ms,end=p.completed_at_ms;
+   const valid=t=>Number.isSafeInteger(t)&&t>=lower&&t<=upper;
+   if(p.type==='item_started'){
+     assert.ok(!starts.has(p.item.id)&&(!Object.hasOwn(p,'started_at_ms')||valid(start))&&
+       !Object.hasOwn(p,'completed_at_ms'),'Invalid Desktop interval start');
+     starts.set(p.item.id,{start,upper});
+   }else{
+     const prior=starts.get(p.item.id);
+     assert.ok(valid(start)&&valid(end)&&start<=end&&(!prior||
+       (prior.upper<=end&&start<=prior.upper&&(prior.start===undefined||prior.start===start))),
+       'Invalid Desktop interval for '+p.item.type);
+     starts.delete(p.item.id);
+   }
+ }
+ assert.equal(starts.size,0,'Unpaired Desktop interval');
 }
 
 export function checkFirstTurnControls(rows,child,pin){
@@ -333,6 +362,21 @@ export function checkFirstTurnControls(rows,child,pin){
  assert.equal(native.length,2);
  const request=rows.slice(0,at).findLast(r=>r.type==='response_item'&&
    (child?r.payload.type==='function_call_output':r.payload.role==='user'));
+ // Alter only embedded execution times. Keep all outer rows and message content intact.
+ const source=child?request:rows.slice(0,at).find(r=>r.type==='response_item'&&r.payload.role==='developer'&&
+   r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
+ const lower=[Date.parse(request.timestamp),Math.max(Date.parse(native[0].timestamp),Date.parse(source.timestamp))];
+ for(const [i,event] of native.entries()){
+   const replace=fields=>rows.map(r=>r===event?{...r,payload:{...r.payload,...fields}}:r);
+   const from=lower[i],until=Date.parse(event.timestamp);
+   checkFirstTurn(replace({started_at_ms:from,completed_at_ms:until}),child,pin);
+   for(const fields of [{started_at_ms:from-1},{completed_at_ms:until+1},{started_at_ms:until+1},
+     {completed_at_ms:from-1},{started_at_ms:null},{completed_at_ms:1.5},
+     {started_at_ms:undefined},{completed_at_ms:undefined},...(i===1?[{started_at_ms:Date.parse(source.timestamp)-1}]:[]),
+     {started_at_ms:until,completed_at_ms:until-1}]){
+     assert.throws(()=>checkFirstTurn(replace(fields),child,pin),/Desktop interval/,'Accepted invalid native '+event.payload.item.type+' interval');
+   }
+ }
  const setting={type:'configuration_update',reasoning:{effort:'high'}};
  const withRow=p=>[...rows.slice(0,at),{type:'response_item',payload:p},...rows.slice(at)];
  checkFirstTurn(withRow(setting),child,pin);
@@ -348,7 +392,7 @@ export function checkFirstTurnControls(rows,child,pin){
  assert.throws(()=>checkFirstTurn(rows.map(r=>r===request?foreign:r),child,pin),/Foreign model input turn/);
  if(!child){
    const context=rows.slice(0,at).find(r=>r.type==='response_item'&&r.payload.role==='developer'&&
-     r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.2.0 / automatic memory.mjs context.'));
+     r.payload.content?.[0]?.text?.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
    const shifted=rows.filter(r=>r!==context);
    shifted.splice(shifted.indexOf(native[1])+1,0,{...context,timestamp:native[1].timestamp});
    assert.throws(()=>checkFirstTurn(shifted,false,pin),/Desktop order/,'Accepted native reply before memory');
@@ -383,7 +427,7 @@ export function checkFirstTurnControls(rows,child,pin){
  injected.splice(at,0,extraStatus);
  assert.throws(()=>checkFirstTurn(injected,child,pin),/Unexpected Desktop preamble/,'Accepted status-only instruction');
  const dev=rows.slice(0,at).find(r=>r.type==='response_item'&&r.payload.role==='developer'&&
-   r.payload.type==='message'&&!r.payload.content[0].text.startsWith('A.R.I.A 3.2.0 / automatic memory.mjs context.'));
+   r.payload.type==='message'&&!r.payload.content[0].text.startsWith('A.R.I.A 3.3.0 / automatic memory.mjs context.'));
  if(dev){
    const edited=structuredClone(dev);
    edited.payload.content[0].text+='\n'+status.text;

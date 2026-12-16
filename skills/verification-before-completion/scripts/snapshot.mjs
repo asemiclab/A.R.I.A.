@@ -210,7 +210,7 @@ export function workspaceFiles(root) {
     const entry=stat ? fingerprint(join(root,path),Math.min(remaining,128*MiB)) : null;
     if(entry) remaining-=entry.length;
     const content=entry ? sha(JSON.stringify([entry.mode,entry.digest])) : null;
-    files.set(path,{content,change:sha(JSON.stringify([staged.get(path),content]))});
+    files.set(path,{content,index:staged.get(path)??null,digest:entry?.digest,change:sha(JSON.stringify([staged.get(path),content]))});
   }
   return files;
 }

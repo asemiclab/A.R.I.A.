@@ -33,7 +33,7 @@ test('negative instructions suppress side effects and irrelevant work',async()=>
  assert.equal(route('Объясни почему падает импорт, ничего не меняй').readOnly,true);
  assert.equal(route('Only explain, do not edit or publish').readOnly,true);
  assert.equal(route('translate a sentence').skill,null);
- for(const prompt of ['Покажи мои профили','Подключи профиль demo','Сохрани профиль команды','List team profiles']){
+ for(const prompt of ['Покажи мои профили','Подключи профиль demo','Сохрани профиль команды','List team profiles','Создай чаты агентов','Где управляющий чат?','Show agent chats','Покажи чаты команды']){
   assert.equal(route(prompt).skill,'orchestrating-agents');
   assert.equal(route(prompt).authorization,false);
  }

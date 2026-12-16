@@ -5,11 +5,11 @@ import {listProfiles,loadProfile,saveProfile} from './profiles.mjs';
 import {propose,library} from './team.mjs';
 import {queue,validateTasks} from './planner.mjs';
 import {registry} from './registry.mjs';
-import {transact} from './store.mjs';
+import {transact,discoverProject} from './store.mjs';
 import {perform} from './engine.mjs';
 
-const read=['report','monitor','team-show'];
-const write=['transfer','team-attach','team-detach','begin','priority','next','ack','progress','availability',
+const read=['chat-check','chat-list','chat-inbox','report','monitor','team-show'];
+const write=['chat-open','chat-prepare','chat-bind','chat-reset','chat-review','transfer','team-attach','team-detach','begin','priority','next','ack','progress','availability',
  'result','attest','accept','sync','pause','stop','resume','heartbeat','revoke','release'];
 const [operation]=process.argv.slice(2);
 let projectId=null;
@@ -41,6 +41,10 @@ async function watch(x){
  }
 }
 async function run(x){
+ if(operation==='chat-list'&&x.projectId===undefined){
+   x.projectId=discoverProject();
+   if(!x.projectId)return {members:[],manager:null};
+ }
  if(operation==='profile-list')return listProfiles();
  if(operation==='profile-show')return {team:loadProfile(x.profileId,x.profileVersion)};
  if(operation==='profile-save'&&x.team!==undefined)return {profile:saveProfile(x.team)};

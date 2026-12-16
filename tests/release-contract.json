@@ -1,5 +1,5 @@
 {
-  "task": "RELEASE-320",
+  "task": "RELEASE-330",
   "envKeys": [
     "ARIA_LIVE_MODEL",
     "ARIA_OPERATOR_TURN",
@@ -8,7 +8,7 @@
   "requirements": [
     {
       "id": "PACKAGE",
-      "expected": "Build an installable ARIA 3.2.0 ZIP twice, with 16 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. The independent ZIP command must work without Desktop transcripts. A separate mandatory Desktop command verifies the same distribution in a previously trusted profile. Observe fresh startup and prompt responses and three fresh PreToolUse events with their delivered inputs using the real Codex host and an isolated local recording endpoint. Match these against three new real local chats created by the operator during a measured Desktop challenge for this exact ZIP. Use the directly authorized operator session as parent. Bind the user turn, approval for three test chats, fresh challenge, local project and three allowed test roots. Reject reused batches, incorrect targets, forged receipts, premature or incorrect first replies and tools before the first reply. For verifier-only edits revalidate the original operator-authorized challenge and its time window without repeatedly creating more chats. Verify original arguments, transformed inputs, delivery and the first replies from the actual Codex App logs. Also validate an ordinary user chat. Comparative field trials remain separate.",
+      "expected": "Build an installable ARIA 3.3.0 ZIP twice, with 16 local skills, Codex marketplace, plugin, three working event registrations, guide, memory and acceptance scripts, Apache 2.0 license and checksums. Verify byte determinism, source parity of shipped code, exact manifest membership, CLI execution and the shipped plugin against the full regression suite including read compatibility with 2.4.0. The independent ZIP command must work without Desktop transcripts. A separate mandatory Desktop command verifies the same distribution in a previously trusted profile. Observe fresh startup and prompt responses and three fresh PreToolUse events with their delivered inputs using the real Codex host and an isolated local recording endpoint. Match these against three new real local chats created by the operator during a measured Desktop challenge for this exact ZIP. Use the directly authorized operator session as parent. Bind the user turn, approval for three test chats, fresh challenge, local project and three allowed test roots. Reject reused batches, incorrect targets, forged receipts, premature or incorrect first replies and tools before the first reply. For verifier-only edits revalidate the original operator-authorized challenge and its time window without repeatedly creating more chats. Verify original arguments, transformed inputs, delivery and the first replies from the actual Codex App logs. Also validate an ordinary user chat. Comparative field trials remain separate.",
       "files": [
         ".agents/plugins/marketplace.json",
         ".claude-plugin/marketplace.json",
@@ -56,6 +56,7 @@
         "skills/orchestrating-agents/SKILL.md",
         "skills/orchestrating-agents/commands.md",
         "skills/orchestrating-agents/contracts.schema.json",
+        "skills/orchestrating-agents/scripts/chats.mjs",
         "skills/orchestrating-agents/scripts/engine.mjs",
         "skills/orchestrating-agents/scripts/observe.mjs",
         "skills/orchestrating-agents/scripts/orchestrator.mjs",
@@ -99,7 +100,7 @@
         {
           "id": "installed",
           "requirement": "PACKAGE",
-          "expected": "158",
+          "expected": "161",
           "actions": [
             "rebuild-and-verify",
             "codex-install-and-list",

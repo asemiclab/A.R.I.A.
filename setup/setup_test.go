@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,11 +22,11 @@ func TestDependencies(t *testing.T) {
 	}
 }
 func TestUpdate(t *testing.T) {
-	raw, _ := json.Marshal(map[string]any{"tag_name": "v3.2.0", "assets": []any{map[string]any{"name": "aria-3.2.0.zip", "digest": "sha256:" + strings.Repeat("3", 64), "browser_download_url": "https://github.com/asemiclab/A.R.I.A./releases/download/v3.2.0/aria-3.2.0.zip"}}})
-	if a, e := selectRelease(raw, "3.1.0", false); e != nil || a.Version != "3.2.0" {
+	raw, _ := json.Marshal(map[string]any{"tag_name": "v3.3.0", "assets": []any{map[string]any{"name": "aria-3.3.0.zip", "digest": "sha256:" + strings.Repeat("3", 64), "browser_download_url": "https://github.com/asemiclab/A.R.I.A./releases/download/v3.3.0/aria-3.3.0.zip"}}})
+	if a, e := selectRelease(raw, "3.1.0", false); e != nil || a.Version != "3.3.0" {
 		t.Fatalf("new release %v %v", a, e)
 	}
-	if a, _ := selectRelease(raw, "3.2.0", false); a.Version != "" {
+	if a, _ := selectRelease(raw, "3.3.0", false); a.Version != "" {
 		t.Fatal("reinstall")
 	}
 	if a, _ := selectRelease(raw, "3.10.0", false); a.Version != "" {
@@ -48,7 +50,7 @@ func TestUpdate(t *testing.T) {
 }
 func TestPackage(t *testing.T) {
 	p, err := unpack(embedded, hash(embedded))
-	if err != nil || p.Version != "3.2.0" {
+	if err != nil || p.Version != "3.3.0" {
 		t.Fatal(err)
 	}
 	if _, err = unpack(embedded, strings.Repeat("0", 64)); err == nil {
@@ -137,7 +139,7 @@ func TestWindowsIntegration(t *testing.T) {
 				t.Fatal("no rollback", err, p.Version)
 			}
 		}
-		if err = apply(home, p); err != nil {
+		if err = installFixture(home, p); err != nil {
 			t.Fatal(err)
 		}
 		got, err := installed(home)
@@ -170,7 +172,7 @@ func TestWindowsIntegration(t *testing.T) {
 		}
 	}
 	info, err := probeHooks(home)
-	if err != nil || info.Hooks != 3 || info.Skills != 15 {
+	if err != nil || info.Hooks != 3 || info.Skills != 15 || skillCount(old) != 15 {
 		t.Fatalf("hooks %v %v", info, err)
 	}
 	t.Logf("real Codex profile: %+v", info)
@@ -192,7 +194,7 @@ func TestWindowsIntegration(t *testing.T) {
 		t.Fatal("expected distinct candidate and stable builds", err)
 	}
 	for _, p := range []bundle{first, stable} {
-		if err = apply(home, p); err != nil {
+		if err = installFixture(home, p); err != nil {
 			t.Fatal(err)
 		}
 		if needsStable(home, p.Version, stable) != (key(p) == key(first)) {
@@ -203,7 +205,7 @@ func TestWindowsIntegration(t *testing.T) {
 	if err != nil || key(rollback) != key(first) {
 		t.Fatal("backup selection", err)
 	}
-	if err = apply(home, rollback); err != nil {
+	if err = installFixture(home, rollback); err != nil {
 		t.Fatal(err)
 	}
 	if err = compareDir(cache(home, first.Version), first.Files); err != nil {
@@ -211,7 +213,7 @@ func TestWindowsIntegration(t *testing.T) {
 	}
 	t.Log("same-version rollback verified")
 	for _, p := range []bundle{stable, next} {
-		if err = apply(home, p); err != nil {
+		if err = installFixture(home, p); err != nil {
 			t.Fatal(err)
 		}
 		if err = compareDir(cache(home, p.Version), p.Files); err != nil {
@@ -219,18 +221,307 @@ func TestWindowsIntegration(t *testing.T) {
 		}
 	}
 	info, err = probeHooks(home)
-	if err != nil || info.Hooks != 3 || info.Skills != 16 {
-		t.Fatal("3.2.0 inventory", info, err)
+	if err != nil || info.Hooks != 3 || info.Skills != 16 || skillCount(next) != 16 {
+		t.Fatal("3.3.0 inventory", info, err)
 	}
 	rollback, err = previous(home)
 	if err != nil || key(rollback) != key(stable) {
 		t.Fatal("3.1.0 rollback unavailable", err)
 	}
-	if err = apply(home, rollback); err != nil {
+	if err = installFixture(home, rollback); err != nil {
 		t.Fatal(err)
 	}
 	if err = compareDir(cache(home, stable.Version), stable.Files); err != nil {
 		t.Fatal(err)
 	}
-	t.Log("3.1.0 Stable to 3.2.0 and back verified")
+	t.Log("3.1.0 Stable to 3.3.0 and back verified")
+	prior, err := os.ReadFile(os.Getenv("ARIA_SETUP_STABLE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previousStable, err := unpack(prior, "aedba413f0956314590bac825fe2fb74da4e46fc0f07921fe9b75dee2fd1c22f")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []bundle{previousStable, next} {
+		if err = installFixture(home, p); err != nil {
+			t.Fatal(err)
+		}
+		if err = compareDir(cache(home, p.Version), p.Files); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rollback, err = previous(home)
+	if err != nil || key(rollback) != key(previousStable) {
+		t.Fatal("3.2.0 rollback unavailable", err)
+	}
+	if err = installFixture(home, rollback); err != nil {
+		t.Fatal(err)
+	}
+	if err = compareDir(cache(home, previousStable.Version), previousStable.Files); err != nil {
+		t.Fatal(err)
+	}
+	if content, err := os.ReadFile(filepath.Join(home, "a.r.i.a._skills", "saved", "1.0.0.json")); err != nil || string(content) != "user-owned" {
+		t.Fatal("private team profile changed", err)
+	}
+	t.Log("3.2.0 Stable to 3.3.0 and back verified")
+}
+
+func TestPreserveRollbackOnFailure(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	t.Setenv("CODEX_HOME", home)
+	override = os.Getenv("ARIA_CODEX_BIN")
+	defer func() { override = "" }()
+	if err := os.MkdirAll(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ARIA_SETUP_ORIGINAL", "ARIA_SETUP_STABLE"} {
+		b, err := os.ReadFile(os.Getenv(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := unpack(b, hash(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = installFixture(home, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prior, err := previous(home)
+	if err != nil || prior.Version != "3.1.0" {
+		t.Fatal("prior", err)
+	}
+	target, err := unpack(embedded, hash(embedded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := installed(home)
+	if err != nil || before.Version != "3.2.0" {
+		t.Fatal("before", err)
+	}
+	// Fail both before activation and after the new version has been activated.
+	for _, late := range []bool{false, true} {
+		err = applyWithActivation(home, target, before, "", func(dir string, b bundle) error {
+			if late {
+				if err := activate(dir, b); err != nil {
+					return err
+				}
+			}
+			return errors.New("injected activation failure")
+		})
+		if err == nil || !strings.Contains(err.Error(), "injected activation failure") {
+			t.Fatal(err)
+		}
+		current, err := installed(home)
+		if err != nil || current != before || !current.Enabled {
+			t.Fatal("recovery", err, current)
+		}
+		after, err := previous(home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("before rollback target", prior.Version, "after recovery", current.Version, "after rollback target", after.Version)
+		if key(prior) != key(after) {
+			t.Fatal("lost prior rollback target")
+		}
+	}
+	if err = apply(home, prior, before, key(prior)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := installed(home)
+	if err != nil || got.Version != "3.1.0" || !got.Enabled {
+		t.Fatal("rollback failed", err)
+	}
+	if err = compareDir(cache(home, got.Version), prior.Files); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func installFixture(home string, p bundle) error {
+	current, err := installed(home)
+	if err != nil {
+		return err
+	}
+	return apply(home, p, current, "")
+}
+
+type fakeTransport func(*http.Request) (*http.Response, error)
+
+func (f fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestVerifiedWizardUpdate(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, "profile")
+	t.Setenv("CODEX_HOME", home)
+	t.Setenv("LOCALAPPDATA", filepath.Join(root, "local"))
+	t.Setenv("HOME", root)
+	override = os.Getenv("ARIA_CODEX_BIN")
+	defer func() { override = "" }()
+	if err := os.MkdirAll(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	old, err := os.ReadFile(os.Getenv("ARIA_SETUP_STABLE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := unpack(old, hash(old))
+	if err != nil || p.Version != "3.2.0" {
+		t.Fatal("wrong prior bundle", err)
+	}
+	if err := installFixture(home, p); err != nil {
+		t.Fatal(err)
+	}
+	const host = "127.0.0.1:12345"
+	h := newWizard(host, "test")
+	var approved, scanID, backupID string
+	call := func(action string) state {
+		r := httptest.NewRequest(http.MethodPost, "http://"+host+"/api/"+action, nil)
+		r.Header.Set("X-Aria-Token", "test")
+		r.Header.Set("X-Aria-Offer", approved)
+		r.Header.Set("X-Aria-Scan", scanID)
+		r.Header.Set("X-Aria-Backup", backupID)
+		r.Header.Set("Origin", "http://"+host)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		var s state
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &s) != nil {
+			t.Fatal(action, w.Code, w.Body.String())
+		}
+		return s
+	}
+	// Stub only the transport. Exercise production URL selection, download, verification and installation.
+	original := http.DefaultTransport
+	defer func() { http.DefaultTransport = original }()
+	const url = "https://github.com/asemiclab/A.R.I.A./releases/download/v3.3.0/aria-3.3.0.zip"
+	for _, tc := range []struct {
+		name, digest string
+		data         []byte
+		success      bool
+	}{
+		{"wrong hash", hash(embedded), old, false},
+		{"wrong version", hash(old), old, false},
+		{"verified", hash(embedded), embedded, true},
+	} {
+		count := 0
+		advertised := tc.digest
+		http.DefaultTransport = fakeTransport(func(r *http.Request) (*http.Response, error) {
+			var raw []byte
+			switch r.URL.String() {
+			case "https://api.github.com/repos/asemiclab/A.R.I.A./releases/latest":
+				raw, _ = json.Marshal(map[string]any{"tag_name": "v3.3.0", "assets": []any{map[string]string{
+					"name": "aria-3.3.0.zip", "digest": "sha256:" + advertised, "browser_download_url": url}}})
+			case url:
+				count++
+				raw = tc.data
+			default:
+				t.Errorf("unexpected request %s", r.URL)
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(raw)), Header: make(http.Header)}, nil
+		})
+		scan := call("check")
+		scanID = scan.ScanID
+		if s := scan; !s.Ready || s.Current != "3.2.0" || scanID == "" {
+			t.Fatal(tc.name, s)
+		}
+		offer := call("latest")
+		approved = offer.OfferID
+		if approved != "3.3.0-"+tc.digest {
+			t.Fatal("missing offer binding")
+		}
+		advertised = strings.Repeat("9", 64)
+		other := call("latest")
+		if other.OfferID == approved {
+			t.Fatal("second tab should change the offer")
+		}
+		if stale := call("update"); stale.Error == "" || stale.Done || count != 0 {
+			t.Fatal("stale confirmation downloaded", stale)
+		}
+		if got, err := installed(home); err != nil || got.Version != "3.2.0" {
+			t.Fatal("stale confirmation changed profile")
+		}
+		advertised = tc.digest
+		if s := call("latest"); s.Available != "3.3.0" || count != 0 {
+			t.Fatal(tc.name, s, count)
+		}
+		s := call("update")
+		if count != 1 || s.Done != tc.success || (s.Error == "") != tc.success {
+			t.Fatal(tc.name, s, count)
+		}
+		want := p
+		if tc.success {
+			want, err = unpack(embedded, hash(embedded))
+			if err != nil || s.Current != want.Version || s.ExpectedSkills != 16 {
+				t.Fatal(err, s)
+			}
+		} else if _, err := os.Stat(cache(home, "3.3.0")); !os.IsNotExist(err) {
+			t.Fatal("unverified cache written", err)
+		}
+		got, err := installed(home)
+		if err != nil || got.Version != want.Version || !got.Enabled {
+			t.Fatal(tc.name, err, got)
+		}
+		if err := compareDir(cache(home, want.Version), want.Files); err != nil {
+			t.Fatal(err)
+		}
+		t.Log(tc.name, got.Version)
+	}
+	first := call("check")
+	if !first.Ready || first.Previous != p.Version || first.BackupID != key(p) {
+		t.Fatal(first)
+	}
+	scanID, backupID = first.ScanID, first.BackupID
+	second := call("check")
+	if second.ScanID == "" || second.ScanID == first.ScanID {
+		t.Fatal("scan not renewed")
+	}
+	for _, action := range []string{"install", "update", "rollback"} {
+		if stale := call(action); stale.Error != "setup changed, check again" || stale.Done {
+			t.Fatal(action, stale)
+		}
+	}
+	scanID = second.ScanID
+	backupID = "3.0.0-other"
+	if stale := call("rollback"); stale.Error != "backup changed, check again" || stale.Done {
+		t.Fatal(stale)
+	}
+	if got, err := installed(home); err != nil || got.Version != "3.3.0" {
+		t.Fatal("stale rollback changed profile")
+	}
+	backupID = second.BackupID
+	result := call("rollback")
+	if !result.Done || result.Current != p.Version || result.ExpectedSkills != skillCount(p) || result.Inventory == nil || result.Inventory.Skills != skillCount(p) {
+		t.Fatal(result)
+	}
+	if err := compareDir(cache(home, p.Version), p.Files); err != nil {
+		t.Fatal(err)
+	}
+	// A second installer commits after the wizard checks the profile, before apply takes its lock.
+	staleProfile, err := installed(home)
+	if err != nil || staleProfile.Version != p.Version {
+		t.Fatal(err, staleProfile)
+	}
+	newer, err := unpack(embedded, hash(embedded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := installFixture(home, newer); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(home, p, staleProfile, ""); err == nil || err.Error() != "profile changed" {
+		t.Fatal("accepted stale profile", err)
+	}
+	latestProfile, err := installed(home)
+	if err != nil || latestProfile.Version != newer.Version {
+		t.Fatal(err, latestProfile)
+	}
+	if err := apply(home, p, latestProfile, key(newer)); err == nil || err.Error() != "backup changed" {
+		t.Fatal("accepted stale backup", err)
+	}
+	if saved, err := previous(home); err != nil || key(saved) != key(p) {
+		t.Fatal("rollback selection lost", err)
+	}
+	if err := compareDir(cache(home, newer.Version), newer.Files); err != nil {
+		t.Fatal(err)
+	}
 }

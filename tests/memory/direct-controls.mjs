@@ -1,31 +1,71 @@
 // Isolated negative controls for the maintainer's Desktop gate. No live chat or model.
 import assert from 'node:assert/strict';
 import {originalCalls,checkReply} from './delegation-evidence.mjs';
-import {verifyTiming} from './direct-delivery.mjs';
-import {randomUUID} from 'node:crypto';
+import {verifyTiming,captureWindow} from './direct-delivery.mjs';
+import {randomUUID,createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {realpathSync} from 'node:fs';
 
 // Either half of a tool event disqualifies this no-tools task.
-export function liveItem({method,params}){
+export function liveItem({method,params},seen,state){
  const validate=item=>assert.ok(['userMessage','reasoning','agentMessage'].includes(item?.type),
    'Unexpected live item '+item?.type);
+ const check=item=>{validate(item);if(item.type==='agentMessage')assert.ok(seen,'Answer before hook completion')};
  if(method==='turn/completed'){
-  for(const item of params.turn.items??[])validate(item);
+  const items=params.turn.items??[];
+  assert.ok(Array.isArray(items));
+  for(const item of items)check(item);
+  assert.ok(state.answer,'Missing completed answer');
+  // Some app-server versions omit items or send an empty summary.
+  if(items.length){
+   const replies=items.filter(item=>item.type==='agentMessage');
+   assert.ok(replies.length===1&&replies[0].id===state.answer.id&&
+     replies[0].text===state.answer.text,'Turn answer mismatch');
+  }
  }
  if(method!=='item/started'&&method!=='item/completed')return;
- validate(params.item);
- if(method==='item/completed'&&params.item.type==='agentMessage'){
-  assert.equal(typeof params.item.text,'string');
-  return params.item.text;
+ check(params.item);
+ if(params.item.type!=='agentMessage')return;
+ const {id,text}=params.item;
+ assert.ok(typeof id==='string'&&id.trim(),'Missing answer identity');
+ assert.ok(!state.answer,'Duplicate answer');
+ if(method==='item/started'){
+   assert.ok(!state.started,'Duplicate answer start');
+   state.started=id;return;
  }
+ assert.ok(!state.started||state.started===id,'Changed answer identity');
+ assert.equal(typeof text,'string');
+ state.answer={id,text};
+ return text;
 }
 
 // Use the very same event consumer for live calls and the negative traces.
 export function liveItemControls(consume){
- const message={method:'item/completed',params:{item:{type:'agentMessage',text:'T@1 ready'}}};
- const run=trace=>trace.map(consume).filter(Boolean);
+ const answer={type:'agentMessage',id:'a',text:'T@1 ready'};
+ const message={method:'item/completed',params:{item:answer}};
+ const turn=items=>({method:'turn/completed',params:{turn:{status:'completed',items}}});
+ const run=trace=>{
+   const state={};
+   return trace.map(r=>consume(r,true,state)).filter(t=>t!==undefined);
+ };
+ for(const items of [undefined,[],[{...answer}],[{type:'reasoning'},answer]]){
+   assert.deepEqual(run([message,turn(items)]),[answer.text]);
+ }
+ for(const items of [[{...answer,text:'T@1 stale'}],[{...answer,id:'b'}],[answer,answer],
+     [answer,{...answer,id:'b',text:'T@1 stale'}],[{type:'reasoning'}]]){
+   assert.throws(()=>run([message,turn(items)]),/Turn answer mismatch/);
+ }
+ assert.throws(()=>run([message,message]),/Duplicate/);
+ assert.throws(()=>run([turn([answer])]),/Missing/);
+ assert.throws(()=>run([{...message,params:{item:{...answer,id:''}}}]),/identity/);
+ const start={method:'item/started',params:{item:{type:'agentMessage',id:'a'}}};
+ assert.throws(()=>[consume(start,false),consume(message,true)],/Answer before hook/);
+ assert.throws(()=>consume(message,false),/Answer before hook/);
+ assert.throws(()=>consume({method:'turn/completed',params:{turn:{items:[message.params.item]}}},false),/Answer before hook/);
+ assert.throws(()=>run([start,{...message,params:{item:{...answer,id:'b'}}}]),/identity/);
+ assert.throws(()=>run([message,start]),/Duplicate/);
+ assert.deepEqual(run([start,message]),['T@1 ready']);
  assert.deepEqual(run([message]),['T@1 ready']);
  for(const type of ['commandExecution','mcpToolCall','dynamicToolCall','fileChange','webSearch','imageView','collabAgentToolCall']){
   for(const method of ['item/completed','item/started']){
@@ -72,7 +112,27 @@ export function directControls(verify){
  rows[4].payload.internal_chat_message_metadata_passthrough={turn_id:turn};
  const observed=r=>[...r.slice(0,4),read(),executed(),...r.slice(4)];
  const run=(r=rows,s=scope)=>verify(observed(r),originalCalls(r,s.nonce),s);
- run();
+ // Exercise the interrupted-run fallback only on an isolated synthetic transcript.
+ {
+  const pin=run(),calls=originalCalls(rows,nonce);
+  const hash=s=>createHash('sha256').update(s).digest('hex');
+  const answers=['A@1 ready','B@2 stale','C@1 active'];
+  const children=[...calls.keys()].map((id,i)=>Object.assign([row(3050,{id},'session_meta'),
+    row(3100,{role:'assistant',content:[{text:answers[i]}]})],{fingerprint:hash(id)}));
+  const ack=row(3200,{type:'custom_tool_call_output',output:[
+    ...[...calls.keys()].map((id,i)=>({type:'input_text',text:JSON.stringify([id,'completed',answers[i]])})),
+    {type:'input_text',text:pin}]});
+  const bytes=Buffer.from('test receipt'),zip=hash('test zip');
+  const env={ARIA_DELIVERY_HASH:hash('test ledger'),ARIA_GUI_HASH:hash('test gui')};
+  env.ARIA_CAPTURE_HASH=hash(JSON.stringify([env.ARIA_DELIVERY_HASH,zip,hash(bytes),env.ARIA_GUI_HASH,ack,children.map(c=>c.fingerprint)]));
+  const original={code:1,output:'Require one exact literal tool batch before hook execution observe-pretool.mjs',finished:new Date(end).toISOString()};
+  const sample={rows:[...observed(rows),ack],calls,scope,children,original,bytes,zip,env};
+  assert.equal(captureWindow(sample),3200);
+  assert.throws(()=>captureWindow({...sample,bytes:Buffer.from('changed')}),/Changed delivery witness/);
+  assert.throws(()=>captureWindow({...sample,original:{...original,code:0}}));
+  assert.throws(()=>captureWindow({...sample,original:{...original,output:'timeout'}}),/Not a supported verifier/);
+  assert.throws(()=>captureWindow({...sample,children:[children[1],children[1],children[2]]}));
+ }
  // Change the binding and both sides of each call together. The original
  // question and the recorded user selection must still constrain the batch.
  for(const old of [projectId,...roots]){

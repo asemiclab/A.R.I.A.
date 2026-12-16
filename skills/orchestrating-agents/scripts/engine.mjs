@@ -12,6 +12,8 @@ import {actor,git} from './store.mjs';
 import {registry,patchCSV,config,sha} from './registry.mjs';
 import {observe,metrics,usage} from './observe.mjs';
 
+import {chatCommand,directory,route,assigned} from './chats.mjs';
+
 const now=()=>new Date().toISOString();
 const latest=(events,k)=>events.findLast(e=>e.kind==='task'&&e.id===k);
 const last=(r,k)=>r.attempts.findLast(a=>a.packet.taskId===k);
@@ -23,22 +25,16 @@ const core=(s)=>({schemaVersion:1,projectId:s.projectId,teamId:s.team.teamId,tea
  teamDigest:s.digest,libraryVersion:s.team.libraryVersion,runId:s.run.id});
 const reserved=s=>s.run?.attempts.filter(a=>['issuing','running','review'].includes(a.phase))??[];
 const identity=()=>actor().agentId||actor().threadId||actor().sessionId;
-function own(a){
- ensure(identity()&&identity()===a.packet.worker,'WRONG_WORKER');
+function own(c,a){
+ ensure(assigned(c.state,a.packet.worker,identity()),'WRONG_WORKER');
  if(a.actor)ensure(same(a.actor,actor()),'WRONG_SESSION');
 }
 function peers(c){
  const r=c.state.run,partials=new Map();
  for(const a of r.attempts)if(a.partial)partials.set(a.packet.taskId+'@'+(a.packet.expectedRevision+1),a.partial);
- let registry;
- if(r.registry?.synced){
-   const path=relative(c.root,r.registry.path).split(sep).join('/');
-   if(!path.startsWith('../')&&shaFile(r.registry.path)===r.registry.synced)
-     registry={path,change:workspaceFiles(c.root).get(path)?.change};
- }
- return {partials,registry};
+ // Never derive an authorization from the worker's current working tree.
+ return {partials,registry:r.registry?.authorizedChange};
 }
-const shaFile=path=>registry(path).sha256;
 function freeze(c,a){
  const scope=a.packet.scope.map(s=>s.toLowerCase());
  a.partial=[...workspaceFiles(c.root)].filter(([k])=>scope.some(p=>
@@ -51,7 +47,12 @@ function begin(c,x){
  const reg=config(x.registry);
  if(reg){
    const rows=registry(reg.path).tasks;graph(rows);
-   const name=relative(c.root,reg.path).split(sep).join('/').toLowerCase();
+   const path=relative(c.root,reg.path).split(sep).join('/');
+   const name=path.toLowerCase();
+   if(reg.allowWrite&&!path.startsWith('../')){
+     const entry=workspaceFiles(c.root).get(path);
+     if(entry)reg.baseline={path,index:entry.index};
+   }
    ensure(!tasks.some(t=>t.scope?.some(p=>name===p.toLowerCase()||name.startsWith(p.toLowerCase()+'/'))),'REGISTRY_SCOPE_CONFLICT');
    for(const t of tasks){
      const row=rows.find(v=>v.id===t.id);
@@ -141,7 +142,10 @@ function plan(c){
  }
  // Include invalidated ancestors for schedule's transitive proof check.
  const historical=r.tasks.filter(t=>last(r,t.id)?.phase==='accepted').map(t=>t.id);
- const q=queue(r.tasks,s.team,{verified:historical,stale,busy,reasons,capacity:r.capacity,
+ // The registry owns the current status. Keep the approved task and policy immutable.
+ const statusById=new Map(rows.map(row=>[row.id,row.status]));
+ const scheduled=r.registry?r.tasks.map(t=>({...t,status:statusById.get(t.id)})):r.tasks;
+ const q=queue(scheduled,s.team,{verified:historical,stale,busy,reasons,capacity:r.capacity,
    reserved:r.attempts.filter(a=>a.phase==='review').map(a=>item(r,a.packet.taskId)),priorities:r.priorities});
  return {...q,verified:verified.filter(k=>!q.invalidated.includes(k))};
 }
@@ -160,7 +164,7 @@ function issue(c){
    forbidden:['publish','delegate','change-contract'],maxAttempts:t.maxAttempts??2,policyRef:hash(t),...inputSnapshot(c,t)};
  packet.packetDigest=hash(packet);
  r.attempts.push({packet,phase:'issuing',progressAt:now()});
- return {packet,nextAction:'dispatch-once-then-worker-ack'};
+ return {packet,nextAction:'dispatch-once-then-worker-ack',...route(s,packet)};
 }
 function lookup(s,x){
  const a=s.run.attempts.find(y=>y.packet.dispatchId===x.dispatchId);
@@ -169,7 +173,7 @@ function lookup(s,x){
 }
 function ack(c,a){
  const {state:s,memory:{events}}=c,p=a.packet;
- own(a);
+ own(c,a);
  if(a.phase==='running'){confirm(c,a);return {phase:a.phase,duplicate:true};}
  ensure(a.phase==='issuing'&&s.mode==='running'&&!s.pending,'NOT_ISSUING');
  confirm(c,a);
@@ -191,7 +195,7 @@ function stopAttempt(c,a,x){
  return {phase:a.phase};
 }
 function result(c,a,x){
- own(a);
+ own(c,a);
  const {state:s,memory:{events}}=c,p=a.packet,r=s.run,k=p.taskId;
  const stamp=hash(x);
  if(a.resultHash===stamp)return {phase:a.phase,duplicate:true};
@@ -224,7 +228,7 @@ async function attest(c,a,x){
  const p=a.packet;
  ensure(a.phase==='review'&&!active(c.state).length,'REVIEW_BARRIER');
  const who=actor();
- ensure(identity()===p.reviewer&&p.reviewer!==p.worker&&
+ ensure(assigned(c.state,p.reviewer,identity())&&p.reviewer!==p.worker&&
    !(who.threadId&&who.threadId===a.actor.threadId)&&
    !(who.sessionId&&who.sessionId===a.actor.sessionId),'INDEPENDENT_REVIEWER_REQUIRED');
  confirm(c,a);
@@ -295,14 +299,17 @@ function sync(c,x){
  const applied=r.registry.allowWrite&&x.apply===true;
  if(applied&&reg.sha256!==after){
    ensure(x.expectedHash===reg.sha256,'REGISTRY_CONFLICT');
-   c.csv={content,after,path:reg.full,before:reg.sha256};r.registry.synced=after;
+   const baseline=r.registry.baseline;
+   if(baseline)ensure(workspaceFiles(c.root).get(baseline.path)?.index===baseline.index,'REGISTRY_INDEX_CHANGED');
+   delete r.registry.authorizedChange;
+   c.csv={content,after,path:reg.full,before:reg.sha256};
  }
  if(applied)a.syncFields=fields;
  return {fields,expectedHash:reg.sha256,after,synchronized:applied||reg.sha256===after};
 }
 function summary(c){
  const s=c.state,r=s.run;
- if(!r)return overview(s);
+ if(!r)return {...overview(s),chats:directory(s)};
  const q=plan(c),pending=active(s).map(a=>a.packet.dispatchId);
  const reg=r.registry?registry(r.registry.path):null,rows=reg?.tasks??[];
  const tasks=r.tasks.map(t=>{
@@ -326,12 +333,17 @@ function summary(c){
      progressAt:a?.progressAt,evidenceRefs:a?.evidenceRefs,actor:a?.actor};
  });
  const mode=s.mode==='complete'&&q.verified.length!==r.tasks.length?'stale':s.mode;
- return {...overview(s),mode,runId:r.id,goal:r.goal,active:pending,tasks,queue:q,metrics:metrics(r),
+ return {...overview(s),chats:directory(s,q.invalidated),mode,runId:r.id,goal:r.goal,active:pending,tasks,queue:q,metrics:metrics(r),
    progress:{accepted:q.verified.length,total:tasks.length},monitor:observe(s),capacity:r.capacity,
    nextAction:s.pending?'reconcile-team':mode!=='running'?mode:q.batch.length?'next':'check-blockers-or-results'};
 }
 export async function perform(c,op,x){
  const s=c.state,r=s.run;
+ if(op.startsWith('chat-')&&op!=='chat-review'){
+   const invalidated=r&&r.attempts.some(a=>a.phase==='accepted')?plan(c).invalidated:[];
+   if(op==='chat-list')return directory(s,invalidated)??{members:[],manager:null};
+   return chatCommand(s,op,x,invalidated);
+ }
  if(op==='transfer')return {mode:s.mode,manager:s.manager,switchPending:!!s.pending};
  if(op==='team-show')return {...overview(s),active:active(s).map(a=>a.packet.worker)};
  if(op==='team-detach'){bind(s,x,true,reserved(s));return overview(s);}
@@ -357,6 +369,8 @@ export async function perform(c,op,x){
  ensure(r,'NO_RUN');
  if(x.runId)ensure(x.runId===r.id,'STALE_RUN');
  if(op==='resume'){
+   // Recovery can finish an acceptance or settle a CSV write on an already closed run.
+   if(c.reconciled&&s.mode==='complete')return {...summary(c),reconciled:true};
    ensure(!s.pending&&s.mode!=='complete','TEAM_OR_RUN_CLOSED');
    for(const a of active(s)){
      confirm(c,a);
@@ -387,13 +401,18 @@ export async function perform(c,op,x){
  if(op==='sync')return sync(c,x);
  const a=lookup(s,x);
  switch(op){
+ case 'chat-review':{
+   ensure(s.chats&&s.mode==='running'&&!s.pending&&a.phase==='review'&&!active(s).length&&!a.reviewIssued,'REVIEW_NOT_READY_OR_ALREADY_ISSUED');
+   confirm(c,a);a.reviewIssued=now();
+   return route(s,a.packet,true);
+ }
  case 'ack':return ack(c,a);
  case 'result':return result(c,a,x);
  case 'attest':return attest(c,a,x);
  case 'accept':return accept(c,a,x);
  case 'release':return stopAttempt(c,a,x);
  case 'progress':{
-   own(a);ensure(a.phase==='running','NOT_RUNNING');
+   own(c,a);ensure(a.phase==='running','NOT_RUNNING');
    const ref=text(x.evidence,'evidence');
    if(a.progress!==ref){a.progress=ref;a.progressAt=now();delete a.expectedEnd;}
    if(x.expectedEnd){ensure(Date.parse(x.expectedEnd)>Date.now(),'INVALID_END');a.expectedEnd=x.expectedEnd;}

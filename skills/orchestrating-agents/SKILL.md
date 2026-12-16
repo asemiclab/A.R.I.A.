@@ -1,6 +1,6 @@
 ---
 name: orchestrating-agents
-description: Подбери, подключи, покажи или отключи команду проекта. Сохрани профиль команды, покажи личные профили или подключи профиль по имени. Координация агентов, очередь, мониторинг и восстановление. Manage project teams and agent dispatch.
+description: Подбери, подключи, покажи или отключи команду проекта. Сохрани профиль команды, покажи личные профили или подключи профиль по имени. Координация агентов, очередь, мониторинг и восстановление. Видимые чаты агентов, управляющий чат. Manage project teams and agent chats.
 ---
 
 # Manage a project team
@@ -9,7 +9,7 @@ Use the installed sibling scripts/orchestrator.mjs from the selected project. Re
 
 For a new project use team-propose on the authorized requirements, then show roles, evidence sources and gaps. If a team is explicitly requested, inspect team-show and use the selected profile with team-attach and its expectedRevision. Show effective capabilities. Do not start work just because a team was attached. After restart read report and reconcile any pending attempts before resume.
 
-For a task explicitly authorizing parallel work, agree on the goal, scope and checks. Use begin and next. For each issued packet, invoke the available Codex subagent tool once. Keep the manager slot and the independent reviewer separate. Record the returned session ID. Send only the packet and necessary inputs. Ask the assigned worker to set ARIA_AGENT_ID to the assigned worker label for its own commands, acknowledge with ack before edits, respect scope and forbidden actions, and send result from that same session. Labels are not authenticated identities. Never delegate without authorization. If host tools are unavailable report this and leave work unissued.
+For a task explicitly authorizing parallel work, agree on the goal, scope and checks. Use begin and next. For visible project chats follow the Desktop protocol in commands.md. Look up chat-list with {} first. Prefer named chats for Desktop teams with explicit user permission to create chats and send assignments. Use chat-open, chat-prepare and chat-bind, validate chat-check, deliver next or chat-review once, read chat-inbox and sync titles after each observed transition. Never spawn a second worker for a visible assignment. For native subagents only, invoke the available Codex subagent tool once per packet. Keep the manager slot and the independent reviewer separate. Record the returned session ID. Send only the packet and necessary inputs. Ask the assigned worker to set ARIA_AGENT_ID to the assigned worker label for its own commands, acknowledge with ack before edits, respect scope and forbidden actions, and send result from that same session. Labels are not authenticated identities. Never delegate without authorization. If host tools are unavailable report this and leave work unissued.
 
 Report pending delivery without repeating a spawn. On pause or stop also contact live workers via host tools. Preserve unfinished work. A separate observer reads monitor and reports alerts, with no writes to the project. Scheduling and notification delivery require separate verification.
 

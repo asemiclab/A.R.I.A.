@@ -1,9 +1,9 @@
 {
-  "task": "SETUP-320",
+  "task": "SETUP-330",
   "requirements": [
     {
       "id": "SETUP",
-      "expected": "Offline Windows x64 EXE and universal macOS app archive with A.R.I.A. 3.2.0, wizard, prerequisites, Codex profile installation, verified upgrades by confirmation and rollback. Validate real Windows CLI in temporary profiles, Mac binaries by structure. Mac execution and signing are separate.",
+      "expected": "Offline Windows x64 EXE and universal macOS app archive with A.R.I.A. 3.3.0, wizard, prerequisites, Codex profile installation, verified upgrades by confirmation and rollback. Validate real Windows CLI in temporary profiles, Mac binaries by structure. Mac execution and signing are separate.",
       "files": [
         "setup/main.go",
         "setup/engine.go",
@@ -27,7 +27,8 @@
       "files": [
         "setup/check.mjs",
         "setup/setup_test.go",
-        "setup/smoke.mjs"
+        "setup/smoke.mjs",
+        "setup/wizard-test.mjs"
       ],
       "timeoutMs": 480000,
       "cases": [

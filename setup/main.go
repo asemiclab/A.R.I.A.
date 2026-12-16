@@ -24,7 +24,7 @@ var page []byte
 //go:embed mark.svg
 var logo []byte
 
-const digest = "aedba413f0956314590bac825fe2fb74da4e46fc0f07921fe9b75dee2fd1c22f"
+const digest = "ce13b1e30c50214837d68377a94e50bc39579aaa9d8b49c53ff561769d21ef6d"
 
 // A candidate and release can share a plugin version. Only a different build needs promotion.
 func needsStable(home, current string, stable bundle) bool {
@@ -42,7 +42,19 @@ func homeDir() string {
 	return filepath.Join(h, ".codex")
 }
 
+func skillCount(p bundle) int {
+	count := 0
+	for name := range p.Files {
+		if strings.HasPrefix(name, "skills/") && strings.Count(name, "/") == 2 && strings.HasSuffix(name, "/SKILL.md") {
+			count++
+		}
+	}
+	return count
+}
+
 type state struct {
+	OfferID, ScanID, BackupID                                   string
+	ExpectedSkills                                              int
 	Home, Manager, Current, Previous, Error, Warning, Available string
 	Checks                                                      []Check
 	Ready, Done, Embedded, Active                               bool
@@ -59,6 +71,7 @@ func newWizard(host, token string) http.Handler {
 	var backup bundle
 	var offer Release
 	var ready bool
+	var scanID string
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -105,6 +118,16 @@ func newWizard(host, token string) http.Handler {
 			return
 		}
 		inventory := func() {
+			active, e := installed(home)
+			if e != nil || !active.Enabled || active.Version == "" {
+				return
+			}
+			current, e := readBundle(cache(home, active.Version))
+			if e != nil || current.Version != active.Version {
+				return
+			}
+			s.Current = active.Version
+			s.ExpectedSkills = skillCount(current)
 			info, e := probeHooks(home)
 			if e == nil {
 				s.Inventory = &info
@@ -113,6 +136,7 @@ func newWizard(host, token string) http.Handler {
 		switch r.URL.Path {
 		case "/api/check":
 			offer = Release{}
+			backup = bundle{}
 			ready = false
 			s.Checks, s.Ready = preflight()
 			if s.Ready {
@@ -127,8 +151,13 @@ func newWizard(host, token string) http.Handler {
 				if before.Version != "" {
 					backup, _ = previous(home)
 					s.Previous = backup.Version
+					if backup.Version != "" {
+						s.BackupID = key(backup)
+					}
 					s.Embedded = before.Version == p.Version && compareDir(cache(home, p.Version), p.Files) == nil
 				}
+				scanID = rand.Text()
+				s.ScanID = scanID
 				ready = true
 			}
 		case "/api/latest":
@@ -147,9 +176,16 @@ func newWizard(host, token string) http.Handler {
 				return
 			}
 			s.Available = offer.Version
+			if offer.Version != "" {
+				s.OfferID = offer.Version + "-" + offer.Digest
+			}
 		case "/api/install", "/api/update", "/api/rollback":
 			if !ready {
 				deny()
+				return
+			}
+			if r.Header.Get("X-Aria-Scan") != scanID {
+				fail(fmt.Errorf("setup changed, check again"))
 				return
 			}
 			current, e := installed(home)
@@ -162,8 +198,14 @@ func newWizard(host, token string) http.Handler {
 				return
 			}
 			target := p
+			rollbackID := ""
 			switch r.URL.Path {
 			case "/api/rollback":
+				if backup.Version == "" || r.Header.Get("X-Aria-Backup") != key(backup) {
+					fail(fmt.Errorf("backup changed, check again"))
+					return
+				}
+				rollbackID = key(backup)
 				target, e = previous(home)
 				if e != nil || target.Version == "" || key(target) != key(backup) {
 					deny()
@@ -172,6 +214,10 @@ func newWizard(host, token string) http.Handler {
 			case "/api/update":
 				if offer.Version == "" {
 					deny()
+					return
+				}
+				if r.Header.Get("X-Aria-Offer") != offer.Version+"-"+offer.Digest {
+					fail(fmt.Errorf("release offer changed, check for updates again"))
 					return
 				}
 				target, e = offer.fetch()
@@ -186,7 +232,7 @@ func newWizard(host, token string) http.Handler {
 				}
 			}
 			ready = false
-			if e = apply(home, target); e != nil {
+			if e = apply(home, target, before, rollbackID); e != nil {
 				fail(e)
 				return
 			}

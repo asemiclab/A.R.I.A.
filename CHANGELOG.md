@@ -1,4 +1,10 @@
-# ARIA changes
+# A.R.I.A. changes
+
+## [3.3.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.3.0)
+
+- Identify the manager and open a named project chat for each agent.
+- Keep follow-up work tied to the same chat ID and reconcile interrupted delivery.
+- Recover a completed run after interrupted acceptance or CSV synchronization.
 
 ## [3.2.0 Stable](https://github.com/asemiclab/A.R.I.A./releases/tag/v3.2.0)
 
